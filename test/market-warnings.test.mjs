@@ -201,6 +201,13 @@ test("Monday's thresholds are ready before the first KRX trade and stay pending 
   const nxt = { p: 174700, nxt: true, st: "OPEN", at: new Date(at).toISOString() };
   const index = { p: 708.99, st: "PREOPEN", at: nxt.at };
   for (const row of [{ intraday: plan, prices: old }, { nextSession: plan, prices: old }]) {
+    const missing = warningPriceView(row, nxt, index, at, null);
+    assert.equal(missing.prices.checks[0].cutoffPrice, null);
+    assert.equal(missing.prices.annual, null);
+    assert.equal(missing.previousClose, undefined);
+    const liveAt = at + 3600000;
+    const liveOnly = warningPriceView(row, { ...nxt, nxt: false, at: new Date(liveAt).toISOString() }, null, liveAt, null);
+    assert.equal(liveOnly.prices.checks[0].cutoffPrice, null);
     for (const stamp of [at, at + 3600000, at + 8 * 3600000]) {
       const view = warningPriceView(row, nxt, index, stamp, snapshot);
       assert.equal(view.prices.date, monday);

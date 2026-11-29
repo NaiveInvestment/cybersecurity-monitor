@@ -61,20 +61,20 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   if (!intraday && basis?.date === today && basis.tradingSession && closed?.date !== today && settled?.date !== today) {
     const checks = basis.checks.map(rule => {
       const anchor = previous?.nextAlertBases?.[rule.days];
-      const prior = anchor?.date === rule.baseDate ? anchor.close : rule.prior;
+      const prior = anchor?.date === rule.baseDate ? anchor.close : null;
       return { ...rule, prior, cutoffPrice: usablePrice(prior) ? Math.ceil(prior * (100 + rule.threshold) / 100) : null,
         result: null, pricePass: null, indexReturn: null };
     });
     const indexAt = Date.parse(indexQuote?.at);
     const year = basis.annual;
-    const base = previous?.annualBases?.[year?.baseDate] ?? year?.baseClose;
+    const base = previous?.annualBases?.[year?.baseDate];
     const indexKnown = usablePrice(indexQuote?.p) && Number.isFinite(indexAt) && localDay(indexAt) === today &&
       ((indexQuote.st === "PREOPEN" && timeLabel.format(now) < "09:00") || freshRegular(indexQuote, now) || indexQuote.st === "CLOSE");
     const annual = year && usablePrice(base) && usablePrice(year.baseIndex) && indexKnown ?
       { cutoffPrice: Math.ceil(base * (2 + indexQuote.p / year.baseIndex)), estimated: indexQuote.st !== "CLOSE" } : null;
     return { pending: true, activeBasis: basis, intraday: false, liveQuote: false,
-      previousDate: basis.previousDate, previousClose: previous?.close ?? basis.previousClose,
-      prices: { date: today, close: null, checks, annual, high15: previous?.nextHigh14 ?? basis.high14, overheat: basis.overheat } };
+      previousDate: basis.previousDate, previousClose: previous?.close,
+      prices: { date: today, close: null, checks, annual, high15: previous?.nextHigh14 ?? null, overheat: basis.overheat } };
   }
   if (!intraday && !(recentClose && basis?.date === closed.date)) {
     if (!recentClose || settled?.date !== closed.date) {
@@ -100,17 +100,24 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   const validIndex = intraday ? freshRegular(indexQuote, now) :
     indexQuote?.st === "CLOSE" && Number.isFinite(indexAt) && localDay(indexAt) === basis.date;
   const index = validIndex ? indexQuote.p : null;
-  const checks = basis.checks.map(rule => evaluateWarningRule(rule, close, anchors?.[rule.days], index));
+  const checks = basis.checks.map(rule => {
+    const anchor = anchors?.[rule.days] ?? previous?.nextAlertBases?.[rule.days];
+    if (basis.tradingSession && (!usablePrice(anchor?.close) || anchor.date !== rule.baseDate)) {
+      return { ...rule, prior: null, result: null, pricePass: null, cutoffPrice: null, indexReturn: null };
+    }
+    return evaluateWarningRule(rule, close, anchor, index);
+  });
   const year = basis.annual;
-  const yearClose = (aggregate ?? previous)?.annualBases?.[year?.baseDate] ?? year?.baseClose;
+  const yearClose = aggregate?.annualBases?.[year?.baseDate] ?? previous?.annualBases?.[year?.baseDate] ??
+    (basis.tradingSession ? null : year?.baseClose);
   let annual = null;
-  if (year && index) {
+  if (year && index && usablePrice(yearClose)) {
     const stockReturn = change(close, yearClose);
     const indexReturn = change(index, year.baseIndex);
     annual = { stockReturn, indexReturn, excess: stockReturn - indexReturn,
       cutoffPrice: Math.ceil(yearClose * (300 + indexReturn) / 100) };
   }
-  const high14 = aggregate?.high14 ?? previous?.nextHigh14 ?? basis.high14;
+  const high14 = aggregate?.high14 ?? previous?.nextHigh14 ?? (basis.tradingSession ? null : basis.high14);
   return { activeBasis: basis, prices: { date: basis.date, close, high15: high14 == null ? null : Math.max(close, high14),
     checks, annual, overheat: basis.overheat }, intraday, liveQuote,
     kiwoomClose: !intraday };
@@ -219,7 +226,7 @@ function warningEstimate(view, market, official, snapshot) {
       <th scope="row">${rule.text}${rule.id === "repeat" ? "<small>반복 지정 유형</small>" : ""}</th>
       <td>${usablePrice(cutoff) ? `<strong>${won(cutoff)}</strong>` : "–"}
         <span class="warning-result is-${priceState[0]}">${priceState[1]}</span></td>
-      <td>${pending ? (rule.baseDate ? dateLabel(rule.baseDate) + " 종가" : rule.id === "annual" && view.activeBasis.annual ? dateLabel(view.activeBasis.annual.baseDate) + " 종가" : "–") : nextCutoff ? `<strong>${won(nextCutoff)}</strong><small>${dateLabel(anchor.date)} 비교</small>` :
+      <td>${pending ? (rule.baseDate ? dateLabel(rule.baseDate) + " 종가" : rule.id === "annual" && view.activeBasis.annual ? esc(view.activeBasis.annual.baseDate) + " 종가" : "–") : nextCutoff ? `<strong>${won(nextCutoff)}</strong><small>${dateLabel(anchor.date)} 비교</small>` :
         rule.id === "annual" ? "<small>다음 지수 종가 필요</small>" : "–"}</td>
       <td>${rule.other}</td>
     </tr>`;
@@ -247,7 +254,7 @@ export function shortHeatView(view, quote, snapshot, now = Date.now()) {
   if (view.activeBasis?.date === today && closed?.date !== today) {
     const previous = closed?.date === view.activeBasis.previousDate ? closed : null;
     return { date: today, close: view.intraday ? view.prices.close : null,
-      averageClose: previous?.nextAverageClose ?? view.activeBasis.overheat?.average,
+      averageClose: previous?.nextAverageClose,
       pending: true, live: view.intraday };
   }
   const daysAgo = Date.parse(today) - Date.parse(closed?.date);
@@ -304,7 +311,8 @@ function renderPriceOverview(view, quote, market, shortHeat, official) {
   const { prices, intraday, liveQuote } = view;
   const source = quote?.nxt ? "NXT 프리마켓" : quote?.src === "kiwoom" ? "키움" :
     quote?.src === "naver" ? "네이버 금융" : "종목표 시세";
-  const timing = liveQuote ? (quote.src === "kiwoom" ? "실시간" : "장중") : "최근 체결";
+  const previousQuote = view.pending && !quote?.nxt && quote?.st === "PREOPEN";
+  const timing = previousQuote ? "장전 수신" : liveQuote ? (quote.src === "kiwoom" ? "실시간" : "장중") : "최근 체결";
   const at = Date.parse(quote?.at);
   const quoteInfo = Number.isFinite(at)
     ? `${source} ${timing} <time datetime="${esc(quote.at)}">${dateLabel(localDay(at))} ${timeLabel.format(at)}</time>`
@@ -316,7 +324,7 @@ function renderPriceOverview(view, quote, market, shortHeat, official) {
     ? `${priorClose ? "오늘 종가 계산 대기 / " : ""}${dateLabel(prices.date)} ${view.kiwoomClose ? "키움 " : ""}비교 종가 <strong>${won(prices.close)}</strong>`
     : "예고 요건 비교 자료 없음";
   return `<section class="warning-quote" aria-label="현재가">
-    <div><span>현재가</span><strong>${won(quote?.p)}</strong></div>
+    <div><span>${previousQuote ? "장전 시세" : "현재가"}</span><strong>${won(quote?.p)}</strong></div>
     <p>${quoteInfo}</p>
   </section>
   <section class="warning-comparison" aria-label="시장경보와 단기과열 요건">
