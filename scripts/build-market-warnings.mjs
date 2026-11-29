@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fetchDaily, fetchIndexRealtime, mapLimit } from "../src/naver.mjs";
@@ -45,6 +46,15 @@ const official = Object.fromEntries(levels.map((level, index) => {
   return [level, null];
 }));
 
+// The overnight build also prepares the next KRX session before its first quote.
+const calendarScript = [
+  "import exchange_calendars as xc, json, sys",
+  "days = xc.get_calendar('XKRX').sessions_in_range(sys.argv[1], sys.argv[2])",
+  "print(json.dumps(days.strftime('%Y-%m-%d').tolist()))",
+].join("\n");
+const sessions = JSON.parse(execFileSync(process.platform === "win32" ? "python" : "python3",
+  ["-c", calendarScript, addDays(today, -21), addDays(today, 21)], { encoding: "utf8" }));
+
 const rows = Object.fromEntries(stocks.map((stock, index) => {
   const benchmark = byMarket[stock.market] || [];
   const cutoff = lastClosedDate(now, marketQuotes[stock.market]);
@@ -53,9 +63,14 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const calendar = [...new Set([...permittedDates, ...benchmark
     .filter(point => point.date === today).map(point => point.date)])];
   const history = histories[index].value || [];
+  const lastDate = permittedDates.at(-1);
+  const idx = sessions.indexOf(lastDate);
+  const target = idx < 0 ? null : sessions[idx + 1];
+  const bases = target && intradayPriceBases(history, benchmark, target, cutoff < target ? cutoff : lastDate);
+  if (bases) bases.tradingSession = true;
   return [stock.id, { official: officialForStock(stock, official, today, calendar),
     prices: priceChecks(history, benchmark, cutoff),
-    intraday: intradayPriceBases(history, benchmark, today, cutoff) }];
+    intraday: target === today ? bases : null, nextSession: target > today ? bases : null }];
 }));
 const payload = { checkedAt: new Date(now).toISOString(), officialDate: today, source: KIND_WARNINGS, errors, stocks: rows };
 save(join(outDir, "market-warnings.json"), payload);

@@ -48,15 +48,34 @@ function evaluateWarningRule(rule, close, override, index) {
 
 export function warningPriceView(row, quote, indexQuote, now = Date.now(), snapshot = null) {
   const liveQuote = freshRegular(quote, now);
-  const basis = row?.intraday;
   const today = localDay(now);
+  const basis = row?.nextSession?.date === today ? row.nextSession : row?.intraday;
   const intraday = Boolean(liveQuote && basis?.date === today);
   const closed = snapshot?.closed;
   const settled = row?.prices;
   const recentClose = !intraday && usablePrice(closed?.close) && closed.date <= today && closed.date >= (settled?.date || "");
   const close = intraday ? quote.p : closed?.close;
   const aggregate = intraday && snapshot?.live?.date === today ? snapshot.live : recentClose ? closed : null;
-  const anchors = aggregate?.alertBases;
+  const previous = basis?.date === today && basis.previousDate === closed?.date ? closed : null;
+  const anchors = aggregate?.alertBases ?? (intraday ? previous?.nextAlertBases : null);
+  if (!intraday && basis?.date === today && basis.tradingSession && closed?.date !== today && settled?.date !== today) {
+    const checks = basis.checks.map(rule => {
+      const anchor = previous?.nextAlertBases?.[rule.days];
+      const prior = anchor?.date === rule.baseDate ? anchor.close : rule.prior;
+      return { ...rule, prior, cutoffPrice: usablePrice(prior) ? Math.ceil(prior * (100 + rule.threshold) / 100) : null,
+        result: null, pricePass: null, indexReturn: null };
+    });
+    const indexAt = Date.parse(indexQuote?.at);
+    const year = basis.annual;
+    const base = previous?.annualBases?.[year?.baseDate] ?? year?.baseClose;
+    const indexKnown = usablePrice(indexQuote?.p) && Number.isFinite(indexAt) && localDay(indexAt) === today &&
+      ((indexQuote.st === "PREOPEN" && timeLabel.format(now) < "09:00") || freshRegular(indexQuote, now) || indexQuote.st === "CLOSE");
+    const annual = year && usablePrice(base) && usablePrice(year.baseIndex) && indexKnown ?
+      { cutoffPrice: Math.ceil(base * (2 + indexQuote.p / year.baseIndex)), estimated: indexQuote.st !== "CLOSE" } : null;
+    return { pending: true, activeBasis: basis, intraday: false, liveQuote: false,
+      previousDate: basis.previousDate, previousClose: previous?.close ?? basis.previousClose,
+      prices: { date: today, close: null, checks, annual, high15: previous?.nextHigh14 ?? basis.high14, overheat: basis.overheat } };
+  }
   if (!intraday && !(recentClose && basis?.date === closed.date)) {
     if (!recentClose || settled?.date !== closed.date) {
       const definitions = basis?.checks || settled?.checks;
@@ -83,15 +102,16 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   const index = validIndex ? indexQuote.p : null;
   const checks = basis.checks.map(rule => evaluateWarningRule(rule, close, anchors?.[rule.days], index));
   const year = basis.annual;
+  const yearClose = (aggregate ?? previous)?.annualBases?.[year?.baseDate] ?? year?.baseClose;
   let annual = null;
   if (year && index) {
-    const stockReturn = change(close, year.baseClose);
+    const stockReturn = change(close, yearClose);
     const indexReturn = change(index, year.baseIndex);
     annual = { stockReturn, indexReturn, excess: stockReturn - indexReturn,
-      cutoffPrice: Math.ceil(year.baseClose * (300 + indexReturn) / 100) };
+      cutoffPrice: Math.ceil(yearClose * (300 + indexReturn) / 100) };
   }
-  const high14 = aggregate?.high14 ?? basis.high14;
-  return { prices: { date: basis.date, close, high15: high14 == null ? null : Math.max(close, high14),
+  const high14 = aggregate?.high14 ?? previous?.nextHigh14 ?? basis.high14;
+  return { activeBasis: basis, prices: { date: basis.date, close, high15: high14 == null ? null : Math.max(close, high14),
     checks, annual, overheat: basis.overheat }, intraday, liveQuote,
     kiwoomClose: !intraday };
 }
@@ -109,7 +129,7 @@ export function validOfficial(feed, now = Date.now()) {
   return age >= -60000 && age <= 12 * 3600000 && feed.officialDate === localDay(now);
 }
 
-export function marketWarningBadge(feed, id, now = Date.now()) {
+export function marketWarningBadge(feed, id, now = Date.now(), quote = null, index = null, snapshot = null) {
   const row = feed?.stocks?.[id];
   const current = validOfficial(feed, now);
   const notice = row?.official?.active[0];
@@ -121,22 +141,25 @@ export function marketWarningBadge(feed, id, now = Date.now()) {
     return { label: label.endsWith("예고") ? label : label.replace("투자", "") + " 예정", tone: upcoming.level, rank: 50 };
   }
   if (!current || !row?.official?.complete) return { label: "확인 대기", tone: "unknown", rank: 30 };
-  const priceAge = Date.parse(localDay(now)) - Date.parse(row.prices?.date);
-  if (!row.prices || !(priceAge >= 0 && priceAge <= 7 * referenceDayMs) ||
-      !row.prices.checks.some(check => Number.isFinite(check.result))) {
+  const priceView = warningPriceView(row, quote, index, now, snapshot);
+  if (priceView.pending) return { label: "종가 대기", tone: "quiet", rank: 1 };
+  const prices = priceView.prices;
+  const priceAge = Date.parse(localDay(now)) - Date.parse(prices?.date);
+  if (!prices || !(priceAge >= 0 && priceAge <= 7 * referenceDayMs) ||
+      !prices.checks.some(check => Number.isFinite(check.result))) {
     return { label: "시세 미확인", tone: "quiet", rank: 1 };
   }
-  const publicChecks = row.prices.checks.filter(check => check.multiple && Number.isFinite(check.result));
+  const publicChecks = prices.checks.filter(check => check.multiple && Number.isFinite(check.result));
   if (publicChecks.some(check => check.pricePass)) return { label: "가격 충족", tone: "price", rank: 40 };
-  const close = row.prices.close;
+  const close = prices.close;
   if (publicChecks.some(check => check.cutoffPrice - close <= close * monitorGap)) {
     return { label: "가격 근접", tone: "price", rank: 35 };
   }
-  if (row.prices.checks.some(check => !check.multiple && check.pricePass) ||
-      row.prices.annual?.excess >= 200) return { label: "추가 요건", tone: "price", rank: 34 };
-  if (row.prices.checks.some(check => !check.multiple && Number.isFinite(check.cutoffPrice) &&
+  if (prices.checks.some(check => !check.multiple && check.pricePass) ||
+      prices.annual?.excess >= 200) return { label: "추가 요건", tone: "price", rank: 34 };
+  if (prices.checks.some(check => !check.multiple && Number.isFinite(check.cutoffPrice) &&
     check.cutoffPrice - close <= close * monitorGap) ||
-    row.prices.annual?.cutoffPrice - close <= close * monitorGap) {
+    prices.annual?.cutoffPrice - close <= close * monitorGap) {
     return { label: "조건 근접", tone: "price", rank: 33 };
   }
   return { label: "—", tone: "quiet", rank: 0 };
@@ -169,9 +192,10 @@ export function nextWarningPrice(rule, anchor, market) {
   return market === "KOSDAQ" ? kosdaqPriceLevel(target) : target;
 }
 
-function warningEstimate(prices, intraday, market, official, snapshot) {
+function warningEstimate(view, market, official, snapshot) {
+  const { prices, intraday, pending } = view;
   const { nearest, hit, complete } = warningActions(prices, market);
-  const status = hit.length ? ["pending", "급등 예고 가격 도달"] :
+  const status = pending ? ["unknown", "정규장 종가 대기"] : hit.length ? ["pending", "급등 예고 가격 도달"] :
     complete ? ["miss", "급등 예고 가격 미달"] : ["unknown", "가격 자료 부족"];
   const calculation = intraday ? snapshot?.live : snapshot?.closed;
   const next = calculation?.date === prices?.date ? calculation?.nextAlertBases : null;
@@ -189,13 +213,13 @@ function warningEstimate(prices, intraday, market, official, snapshot) {
     const cutoff = market === "KOSDAQ" ? kosdaqPriceLevel(rule.cutoffPrice) : rule.cutoffPrice;
     const anchor = next?.[rule.days];
     const nextCutoff = nextWarningPrice(rule, anchor, market);
-    const priceState = !usablePrice(cutoff) ? ["unknown", "자료 대기"] :
+    const priceState = pending && usablePrice(cutoff) ? ["unknown", rule.id === "annual" && prices.annual.estimated ? "지수 기준 추정" : "종가 대기"] : !usablePrice(cutoff) ? ["unknown", "자료 대기"] :
       rule.pricePass ? ["pending", "가격 충족"] : ["miss", "가격 미달"];
     return `<tr${rule.id === nearest?.id ? ' class="nearest-trigger"' : ""}>
       <th scope="row">${rule.text}${rule.id === "repeat" ? "<small>반복 지정 유형</small>" : ""}</th>
       <td>${usablePrice(cutoff) ? `<strong>${won(cutoff)}</strong>` : "–"}
         <span class="warning-result is-${priceState[0]}">${priceState[1]}</span></td>
-      <td>${nextCutoff ? `<strong>${won(nextCutoff)}</strong><small>${dateLabel(anchor.date)} 비교</small>` :
+      <td>${pending ? (rule.baseDate ? dateLabel(rule.baseDate) + " 종가" : rule.id === "annual" && view.activeBasis.annual ? dateLabel(view.activeBasis.annual.baseDate) + " 종가" : "–") : nextCutoff ? `<strong>${won(nextCutoff)}</strong><small>${dateLabel(anchor.date)} 비교</small>` :
         rule.id === "annual" ? "<small>다음 지수 종가 필요</small>" : "–"}</td>
       <td>${rule.other}</td>
     </tr>`;
@@ -203,12 +227,12 @@ function warningEstimate(prices, intraday, market, official, snapshot) {
   return `<li class="warning-action warning-estimate">
     <div><h3>투자경고 예고 요건 추정</h3></div>
     <span class="warning-result is-${status[0]} warning-estimate-status">${status[1]}</span>
-    <div class="warning-trigger-wrap"><table class="warning-triggers" aria-label="비교일과 다음 거래일 투자경고 예고 가격 요건">
+    <div class="warning-trigger-wrap"><table class="warning-triggers" aria-label="거래일별 투자경고 예고 가격 요건">
       <thead><tr><th scope="col">요건</th><th scope="col">${prices?.date ? dateLabel(prices.date) : "비교일"} 기준가</th>
-        <th scope="col">다음 거래일</th><th scope="col">비교일 추가 조건</th></tr></thead>
+        <th scope="col">${pending ? "비교 기준일" : "다음 거래일"}</th><th scope="col">추가 조건</th></tr></thead>
       <tbody>${lines}</tbody>
     </table></div>
-    <p class="warning-action-note">기준가는 정규장 종가 기준입니다. 다음 거래일에는 비교 종가가 한 거래일 이동합니다.
+    <p class="warning-action-note">기준 충족 여부는 해당 거래일의 KRX 종가로 판단합니다.
       예고가 공시되면 다음 거래일에 투자주의가 적용됩니다.</p>
   </li>`;
 }
@@ -220,6 +244,12 @@ export function shortHeatView(view, quote, snapshot, now = Date.now()) {
     return { ...snapshot.live, close: quote.p, at: snapshot.checkedAt, live: true };
   }
   const closed = snapshot?.closed;
+  if (view.activeBasis?.date === today && closed?.date !== today) {
+    const previous = closed?.date === view.activeBasis.previousDate ? closed : null;
+    return { date: today, close: view.intraday ? view.prices.close : null,
+      averageClose: previous?.nextAverageClose ?? view.activeBasis.overheat?.average,
+      pending: true, live: view.intraday };
+  }
   const daysAgo = Date.parse(today) - Date.parse(closed?.date);
   if (daysAgo >= 0 && daysAgo <= 7 * referenceDayMs) return closed;
   const overheat = view.prices?.overheat;
@@ -245,7 +275,7 @@ function renderShortHeat(view, quote, market, snapshot) {
   const cutoff = usablePrice(data.averageClose) ? Math.ceil(data.averageClose * 13 / 10) : null;
   const level = market === "KOSDAQ" ? kosdaqPriceLevel(cutoff) : cutoff;
   const at = Date.parse(data.at);
-  const asOf = Number.isFinite(at) ? `장중 추정, 지표 ${timeLabel.format(at)}` :
+  const asOf = data.pending ? `${dateLabel(data.date)} 기준 / 정규장 지표 대기` : Number.isFinite(at) ? `장중 추정, 지표 ${timeLabel.format(at)}` :
     data.date ? `${dateLabel(data.date)} ${data.live ? "장중 추정" : "정규장 종가 기준"}` : "조회 대기";
   const price = usablePrice(data.close) && level ? data.close : null;
   const indicators = [[price, level], [data.turnover, 6], [data.volatility, 1.5]];
@@ -282,7 +312,7 @@ function renderPriceOverview(view, quote, market, shortHeat, official) {
   const today = localDay(Date.now());
   const quoteDate = Number.isFinite(at) ? localDay(at) : null;
   const priorClose = prices && prices.date < today && quoteDate === today;
-  const basis = intraday ? "장중 추정, 현재가를 오늘 정규장 종가로 가정" : prices
+  const basis = view.pending ? `<strong>${dateLabel(prices.date)} 거래일 기준</strong> / ${dateLabel(view.previousDate)} 종가 ${won(view.previousClose)}` : intraday ? `${dateLabel(prices.date)} 거래일 기준 / 현재가를 정규장 종가로 가정` : prices
     ? `${priorClose ? "오늘 종가 계산 대기 / " : ""}${dateLabel(prices.date)} ${view.kiwoomClose ? "키움 " : ""}비교 종가 <strong>${won(prices.close)}</strong>`
     : "예고 요건 비교 자료 없음";
   return `<section class="warning-quote" aria-label="현재가">
@@ -292,17 +322,17 @@ function renderPriceOverview(view, quote, market, shortHeat, official) {
   <section class="warning-comparison" aria-label="시장경보와 단기과열 요건">
     <p class="warning-basis">${basis}</p>
     <ul>
-      ${warningEstimate(prices, intraday, market, official, shortHeat)}
+      ${warningEstimate(view, market, official, shortHeat)}
       ${renderShortHeat(view, quote, market, shortHeat)}
     </ul>
   </section>`;
 }
 
-function priceTable(prices, intraday) {
+function priceTable(prices, intraday, pending) {
   if (!prices) return "<p>비교할 거래일 종가가 부족합니다.</p>";
   const close = prices.close;
-  const high = prices.high15 === null ? "확인 불가" : `${won(prices.high15)}${close >= prices.high15 ? " (최고가)" : ""}`;
-  const target = value => value == null ? "—" : `${won(value)}${value > close ?
+  const high = prices.high15 == null ? "확인 불가" : `${won(prices.high15)}${close >= prices.high15 ? " (최고가)" : ""}`;
+  const target = value => value == null ? "—" : `${won(value)}${usablePrice(close) && value > close ?
     `<span class="warning-muted">필요 ${fmtPct(gap(close, value), 2)}</span>` : ""}`;
   const lines = prices.checks.map(check => {
     const change = check.result === null ? "자료 없음" : fmtPct(check.result, 2);
@@ -312,10 +342,12 @@ function priceTable(prices, intraday) {
       <td>${change}</td><td title="${esc(check.baseDate || "")}">${target(check.cutoffPrice)}</td><td>${index}</td></tr>`;
   }).join("");
   const annual = prices.annual;
-  const annualPrice = annual ? fmtPct(annual.excess, 2).replace("%", "%p") : "자료 없음";
-  const annualHint = annual ? `종목 ${fmtPct(annual.stockReturn, 2)}, 지수 ${fmtPct(annual.indexReturn, 2)}` : "시장지수 대비";
-  return `<p>${esc(prices.date)} ${intraday ? "현재가를 종가로 가정" : "정규장 수정종가"} <strong>${won(close)}</strong>
-    / 최근 15거래일 ${intraday ? "비교 최고가" : "최고 종가"} ${high}</p>
+  const annualPrice = Number.isFinite(annual?.excess) ? fmtPct(annual.excess, 2).replace("%", "%p") : "자료 없음";
+  const annualHint = Number.isFinite(annual?.excess) ? `종목 ${fmtPct(annual.stockReturn, 2)}, 지수 ${fmtPct(annual.indexReturn, 2)}` : "시장지수 대비";
+  const heading = pending ? `${dateLabel(prices.date)} 정규장 종가 대기 / 직전 14거래일 최고 종가 ${won(prices.high15)}` :
+    `${esc(prices.date)} ${intraday ? "현재가를 종가로 가정" : "정규장 수정종가"} <strong>${won(close)}</strong>
+    / 최근 15거래일 ${intraday ? "비교 최고가" : "최고 종가"} ${high}`;
+  return `<p>${heading}</p>
     <div class="warning-table-wrap"><table class="warning-rules">
       <thead><tr><th scope="col">요건 유형</th><th scope="col">종목 상승률</th><th scope="col">산술 기준가</th><th scope="col">지수 / 계좌</th></tr></thead>
       <tbody>${lines}
@@ -336,7 +368,7 @@ export function updateMarketWarningPrices(dialog, feed, stock, quote, indexQuote
   for (const [selector, content] of [
     [".warning-overview", renderPriceOverview(view, quote, stock.market, shortHeat,
       validOfficial(feed) ? { ...row?.official, officialDate: feed.officialDate } : null)],
-    [".warning-rule-data", priceTable(view.prices, view.intraday)],
+    [".warning-rule-data", priceTable(view.prices, view.intraday, view.pending)],
   ]) {
     const container = dialog.querySelector(selector);
     if (container && container.renderedMarkup !== content) {

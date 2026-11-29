@@ -124,10 +124,10 @@ let COLUMNS = [
     },
   },
   { key: "marketWarning", group: "monitor", label: "시장경보", cls: "market-warning-cell",
-    title: "KRX 공시와 종가 기준 가격 요건", sort: (s) => s.kind === "KR" ? marketWarningBadge(marketWarnings, s.id).rank : null,
+    title: "KRX 공시와 종가 기준 가격 요건", sort: (s) => s.kind === "KR" ? stockWarningBadge(s).rank : null,
     cell: (s) => {
       if (s.kind !== "KR") return { html: "" };
-      const badge = marketWarningBadge(marketWarnings, s.id);
+      const badge = stockWarningBadge(s);
       return { html: `<button type="button" class="market-warning-chip is-${badge.tone}" data-market-warning="${esc(s.id)}"
         aria-label="${esc(s.name)} 시장경보 상세${badge.label === "—" ? "" : `, ${badge.label}`}">${badge.label}</button>` };
     } },
@@ -255,6 +255,11 @@ function compare(a, b) {
 const displayedStockQuote = (stock, premarket) => premarket?.[stock.id]
   ? { ...premarket[stock.id], nxt: true } : stock.q;
 const currentPremarket = () => isNxtPremarket(Date.now()) ? state.livePayload?.nxtPre : null;
+
+function stockWarningBadge(stock) {
+  return marketWarningBadge(marketWarnings, stock.id, Date.now(), displayedStockQuote(stock, currentPremarket()),
+    snapshot.indices[stock.market]?.q, shortHeatEntry(stock.id));
+}
 
 function renderTable() {
   financialColumns();

@@ -185,3 +185,37 @@ test("a same-date finalized Kiwoom comparison supersedes yesterday and uses its 
   assert.equal(nextWarningPrice(check(view.prices, "short"), { date: "2026-11-23", close: 115300 }, "KOSDAQ"), 184500);
   assert.equal(nextWarningPrice(check(view.prices, "shortAccounts"), { date: "2026-11-23", close: 115300 }, "KOSDAQ"), 167200);
 });
+
+test("Monday's thresholds are ready before the first KRX trade and stay pending through quote outages", () => {
+  const monday = "2026-11-30";
+  const friday = "2026-11-27";
+  const anchor = { date: "2026-11-23", close: 115300 };
+  const plan = { date: monday, tradingSession: true, previousDate: friday, previousClose: 174000,
+    checks: [{ id: "shortAccounts", days: 5, threshold: 45, baseDate: anchor.date, prior: 114500 }],
+    overheat: { average: 103120 }, annual: { baseDate: "2025-11-28", baseClose: 60200, baseIndex: 912.67 } };
+  const closed = { date: friday, close: 174500, nextAlertBases: { 5: anchor }, nextHigh14: 174500,
+    nextAverageClose: 102942.5, annualBases: { "2025-11-28": 60200 } };
+  const old = { date: friday, close: 174500, checks: [] };
+  const snapshot = { closed };
+  const at = Date.parse(monday + "T08:45:00+09:00");
+  const nxt = { p: 174700, nxt: true, st: "OPEN", at: new Date(at).toISOString() };
+  const index = { p: 708.99, st: "PREOPEN", at: nxt.at };
+  for (const row of [{ intraday: plan, prices: old }, { nextSession: plan, prices: old }]) {
+    for (const stamp of [at, at + 3600000, at + 8 * 3600000]) {
+      const view = warningPriceView(row, nxt, index, stamp, snapshot);
+      assert.equal(view.prices.date, monday);
+      assert.equal(view.prices.close, null);
+      assert.equal(view.prices.checks[0].pricePass, null);
+      assert.equal(kosdaqPriceLevel(view.prices.checks[0].cutoffPrice), 167200);
+      assert.equal(view.previousClose, 174500);
+      const heat = shortHeatView(view, nxt, snapshot, stamp);
+      assert.equal(heat.date, monday);
+      assert.equal(heat.close, null);
+      assert.equal(heat.averageClose, 102942.5);
+    }
+    const live = warningPriceView(row, { ...nxt, nxt: false, at: new Date(at+3600000).toISOString() }, null, at+3600000, snapshot);
+    assert.equal(live.intraday, true);
+    assert.equal(live.prices.checks[0].prior, 115300);
+    assert.equal(warningPriceView(row, null, null, at - 86400000, snapshot).prices.date, friday);
+  }
+});

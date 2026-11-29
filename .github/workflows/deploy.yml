@@ -43,7 +43,7 @@ jobs:
           path: ~/.cache/huggingface/hub/models--eskara1398--opus-mt-tc-big-en-ko-ct2
           key: opus-en-ko-c4722b722b477acb3635059af5e7aa0fc1769084
       - name: Install headline translator
-        run: python -m pip install -r scripts/translation-requirements.txt
+        run: python -m pip install -r scripts/translation-requirements.txt exchange-calendars
       - name: Verify translated headline quantities
         run: python -m unittest discover -s test -p test_headline_quantities.py
       - name: Unit tests
