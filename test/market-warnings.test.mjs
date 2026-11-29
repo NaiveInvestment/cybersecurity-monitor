@@ -237,3 +237,12 @@ test("a confirmed reopening follows the previous exchange session across a long 
   assert.equal(intradayPriceBases(history,history,next,last,last).previousDate,last);
   assert.equal(intradayPriceBases(history,history.slice(0,-1),next,last,last),null);
 });
+
+test("a finalized historical comparison uses KRX yearly closes with the matching market index", () => {
+  const yearDate = "2025-11-27";
+  const settled = { date: today, close: 2500, checks: [], annual: { baseDate:yearDate, stockReturn:-25, indexReturn:-20, cutoffPrice:9900 } };
+  const closed = {date:today, close:2580, high14:2600, annualBases:{[yearDate]:3570}};
+  const view = warningPriceView({prices:settled},null,null,Date.parse("2026-11-28T08:00:00+09:00"),{closed});
+  assert.equal(kosdaqPriceLevel(view.prices.annual.cutoffPrice),10000);
+  assert.equal(view.prices.annual.stockReturn,100*(2580-3570)/3570);
+});

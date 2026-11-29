@@ -46,6 +46,13 @@ function evaluateWarningRule(rule, close, override, index) {
     pricePass: close * 100 >= prior * (100 + rule.threshold) };
 }
 
+function annualComparison(close, base, indexReturn) {
+  if (!usablePrice(close) || !usablePrice(base) || !Number.isFinite(indexReturn)) return null;
+  const stockReturn = change(close, base);
+  return { stockReturn, indexReturn, excess: stockReturn - indexReturn,
+    cutoffPrice: Math.ceil(base * (300 + indexReturn) / 100) };
+}
+
 export function warningPriceView(row, quote, indexQuote, now = Date.now(), snapshot = null) {
   const liveQuote = freshRegular(quote, now);
   const today = localDay(now);
@@ -89,11 +96,11 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
       return { prices: settled, intraday: false, liveQuote };
     }
     const annual = settled.annual;
-    const stockReturn = annual ? change(close, settled.close / (1 + annual.stockReturn / 100)) : null;
+    const base = closed.annualBases?.[annual?.baseDate];
     return { prices: { ...settled, close,
       high15: aggregate?.high14 == null ? Math.max(close, settled.high15 || 0) : Math.max(close, aggregate.high14),
       checks: settled.checks.map(rule => evaluateWarningRule(rule, close, anchors?.[rule.days])),
-      annual: annual ? { ...annual, stockReturn, excess: stockReturn - annual.indexReturn } : null },
+      annual: annualComparison(close, base, annual?.indexReturn) },
     intraday: false, liveQuote, kiwoomClose: true };
   }
   const indexAt = Date.parse(indexQuote?.at);
@@ -110,13 +117,10 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   const year = basis.annual;
   const yearClose = aggregate?.annualBases?.[year?.baseDate] ?? previous?.annualBases?.[year?.baseDate] ??
     (basis.tradingSession ? null : year?.baseClose);
-  let annual = null;
-  if (year && index && usablePrice(yearClose)) {
-    const stockReturn = change(close, yearClose);
-    const indexReturn = change(index, year.baseIndex);
-    annual = { stockReturn, indexReturn, excess: stockReturn - indexReturn,
-      cutoffPrice: Math.ceil(yearClose * (300 + indexReturn) / 100) };
-  }
+  const settledIndex = !intraday && settled?.date === basis.date && settled.annual?.baseDate === year?.baseDate
+    ? settled.annual?.indexReturn : null;
+  const indexReturn = year && index ? change(index, year.baseIndex) : settledIndex;
+  const annual = annualComparison(close, yearClose, indexReturn);
   const high14 = aggregate?.high14 ?? previous?.nextHigh14 ?? (basis.tradingSession ? null : basis.high14);
   return { activeBasis: basis, prices: { date: basis.date, close, high15: high14 == null ? null : Math.max(close, high14),
     checks, annual, overheat: basis.overheat }, intraday, liveQuote,
