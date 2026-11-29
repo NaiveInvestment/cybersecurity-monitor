@@ -58,7 +58,7 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   const aggregate = intraday && snapshot?.live?.date === today ? snapshot.live : recentClose ? closed : null;
   const previous = basis?.date === today && basis.previousDate === closed?.date ? closed : null;
   const anchors = aggregate?.alertBases ?? (intraday ? previous?.nextAlertBases : null);
-  if (!intraday && basis?.date === today && basis.tradingSession && closed?.date !== today && settled?.date !== today) {
+  if (!intraday && basis?.date === today && basis.tradingSession && closed?.date !== today) {
     const checks = basis.checks.map(rule => {
       const anchor = previous?.nextAlertBases?.[rule.days];
       const prior = anchor?.date === rule.baseDate ? anchor.close : null;

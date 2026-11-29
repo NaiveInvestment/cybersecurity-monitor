@@ -63,14 +63,19 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const calendar = [...new Set([...permittedDates, ...benchmark
     .filter(point => point.date === today).map(point => point.date)])];
   const history = histories[index].value || [];
-  const lastDate = permittedDates.at(-1);
-  const idx = sessions.indexOf(lastDate);
-  const target = idx < 0 ? null : sessions[idx + 1];
-  const bases = target && intradayPriceBases(history, benchmark, target, cutoff < target ? cutoff : lastDate);
-  if (bases) bases.tradingSession = true;
+  function sessionBases(target) {
+    const idx = sessions.indexOf(target);
+    if (idx < 1) return null;
+    const previous = sessions[idx - 1];
+    const bases = intradayPriceBases(history, benchmark, target, previous, previous);
+    return bases && { ...bases, tradingSession: true };
+  }
+  const next = sessions.find(day => day > today);
+  const latest = permittedDates.at(-1);
+  const nextReady = next && sessions[sessions.indexOf(next) - 1] === latest;
   return [stock.id, { official: officialForStock(stock, official, today, calendar),
     prices: priceChecks(history, benchmark, cutoff),
-    intraday: target === today ? bases : null, nextSession: target > today ? bases : null }];
+    intraday: sessionBases(today), nextSession: nextReady ? sessionBases(next) : null }];
 }));
 const payload = { checkedAt: new Date(now).toISOString(), officialDate: today, source: KIND_WARNINGS, errors, stocks: rows };
 save(join(outDir, "market-warnings.json"), payload);

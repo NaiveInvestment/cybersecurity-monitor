@@ -205,6 +205,9 @@ test("Monday's thresholds are ready before the first KRX trade and stay pending 
     assert.equal(missing.prices.checks[0].cutoffPrice, null);
     assert.equal(missing.prices.annual, null);
     assert.equal(missing.previousClose, undefined);
+    const unconfirmed = warningPriceView({ ...row, prices: { ...old, date: monday, close: 174000 } }, null, null, at + 8*3600000, snapshot);
+    assert.equal(unconfirmed.pending, true);
+    assert.equal(unconfirmed.prices.close, null);
     const liveAt = at + 3600000;
     const liveOnly = warningPriceView(row, { ...nxt, nxt: false, at: new Date(liveAt).toISOString() }, null, liveAt, null);
     assert.equal(liveOnly.prices.checks[0].cutoffPrice, null);
@@ -225,4 +228,12 @@ test("Monday's thresholds are ready before the first KRX trade and stay pending 
     assert.equal(live.prices.checks[0].prior, 115300);
     assert.equal(warningPriceView(row, null, null, at - 86400000, snapshot).prices.date, friday);
   }
+});
+
+test("a confirmed reopening follows the previous exchange session across a long holiday", () => {
+  const last = "2025-10-02";
+  const history = Array.from({length:45}, (_,i)=>({date:addDays(last,i-44),close:100+i}));
+  const next = "2025-10-10";
+  assert.equal(intradayPriceBases(history,history,next,last,last).previousDate,last);
+  assert.equal(intradayPriceBases(history,history.slice(0,-1),next,last,last),null);
 });

@@ -135,10 +135,11 @@ function overheatBase(prices, preceding) {
   return { average: total / sample.length, cutoffPrice: Math.ceil(total * 13 / (sample.length * 10)) };
 }
 
-export function intradayPriceBases(history, benchmark, target, cutoff) {
+export function intradayPriceBases(history, benchmark, target, cutoff, previousSession = null) {
   const calendar = benchmark.filter(row => row.date <= cutoff && row.date < target);
   const last = calendar.at(-1);
-  if (!last || cutoff >= target || Date.parse(target) - Date.parse(last.date) > 7 * dayMs) return null;
+  if (!last || cutoff >= target) return null;
+  if (previousSession ? last.date !== previousSession : Date.parse(target) - Date.parse(last.date) > 7 * dayMs) return null;
   const prices = new Map(history.map(({ date, close }) => [date, close]));
   if (!valid(prices.get(last.date))) return null;
   const checks = windows.map(rule => {
