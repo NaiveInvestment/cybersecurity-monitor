@@ -131,6 +131,19 @@ test("short-heat metrics compare two sessions against the forty before the test 
   assert.equal(shortHeatMetrics(prices.slice(1), prices, integrated, shares, today), null);
 });
 
+test("next-session maximum drops the outgoing close and annual anchors use the adjusted KRX series", () => {
+  const bars = Array.from({ length: 41 }, (_, i) => ({
+    date: addDays(today, i - 40), close: i === 26 ? 400 : i === 32 ? 180 : 100,
+    high: 500, low: 50, volume: 1, value: 100,
+  }));
+  const annualDate = addDays(today, -365);
+  const adjusted = [{ date: annualDate, close: 3578 }, ...bars];
+  const metrics = shortHeatMetrics(bars, adjusted, [], new Map(), today);
+  assert.equal(metrics.high14, 400);
+  assert.equal(metrics.nextHigh14, 180);
+  assert.deepEqual(metrics.annualBases, { [annualDate]: 3578 });
+});
+
 test("short-heat price follows the live KRX quote and late or missing metrics are dated", () => {
   const closed = { date: "2026-11-26", close: 110 };
   const feed = { live: { date: today, close: 125, turnover: 4.5, volatility: 1.3 },

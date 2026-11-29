@@ -49,6 +49,19 @@ export function shortHeatMetrics(krx, adjustedKrx, integrated, listedShares, dat
   }
   const recentCloses = adjustedHistory.slice(-14);
   const high14 = scale && recentCloses.every(positive) ? Math.round(Math.max(...recentCloses) * scale) : null;
-  return { date, close, averageClose, alertBases, nextAlertBases, high14,
+  const nextWindow = [...recentCloses.slice(1), adjustedClose];
+  const nextHigh14 = scale && nextWindow.every(positive) ? Math.round(Math.max(...nextWindow) * scale) : null;
+  // Cover the anniversary of both this and the next trading session, including market holidays.
+  // Consumers require an exact match to the exchange comparison date.
+  const anniversary = new Date(date + "T00:00:00Z");
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() - 1);
+  const margin = 31 * 86400000;
+  const first = new Date(+anniversary - margin).toISOString().slice(0, 10);
+  const last = new Date(+anniversary + margin).toISOString().slice(0, 10);
+  const annualBases = {};
+  if (scale) for (const [day, value] of adjustedByDate) {
+    if (day >= first && day <= last && positive(value)) annualBases[day] = Math.round(value * scale);
+  }
+  return { date, close, averageClose, alertBases, nextAlertBases, high14, nextHigh14, annualBases,
     turnover: ratio(turnover), volatility: ratio(volatility) };
 }
