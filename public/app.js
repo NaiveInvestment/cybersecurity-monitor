@@ -7,7 +7,7 @@ import { financialRow, annualValuation, filingSummary } from "./lib/financials.j
 import {timelinePeriods,timelineValues,timelineNumber,trendSvg} from "./lib/financial-timeline.js";
 import { esc, fmtEok, fmtLocalMillion, fmtPrice, fmtPct, signClass, fmtKst, loadJson, initTheme } from "./common.js";
 import { startMarketActivity, updateMarketActivity } from "./market-activity.js";
-import { bindMarketWarnings, marketWarningBadge, showMarketWarnings, updateMarketWarningPrices } from "./lib/market-warnings.js";
+import { bindMarketWarnings, compactMarketWarning, marketWarningBadge, showMarketWarnings, updateMarketWarningPrices } from "./lib/market-warnings.js";
 
 const state = { view: "KR", cur: "krw", query: "", segs: new Set(), sort: { key: "cap", dir: "desc" }, livePayload: null, liveRev: null, liveSource: null };
 // 방금 값이 바뀐 종목. 현재가 칸을 한 번 반짝이게 한다.
@@ -118,9 +118,10 @@ let COLUMNS = [
     cell: (s) => {
       if (s.kind !== "KR") return { html: "" };
       const badge = stockWarningBadge(s);
-      const detail = [badge.detail, badge.progress].filter(Boolean).map(line => `<small>${esc(line)}</small>`).join("");
+      const { primary, note } = compactMarketWarning(badge);
+      const title = [badge.label, badge.detail, badge.progress, badge.hint].filter(Boolean).join(" / ");
       return { html: `<button type="button" class="market-warning-chip is-${badge.tone}" data-market-warning="${esc(s.id)}"
-        title="${esc(badge.hint)}" aria-label="${esc([s.name, badge.label, badge.detail, badge.progress, badge.hint, "상세 보기"].filter(Boolean).join(", "))}"><span>${esc(badge.label)}</span>${detail}</button>` };
+        title="${esc(title)}" aria-label="${esc(s.name + ", " + title + ", 상세 보기")}"><span>${esc(primary)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>` };
     } },
   { key: "shortBalance", group: "monitor", label: "공매도<br>잔고율", cls: "stock-short-balance",
     title: "KRX 공매도 순보유잔고 금액 ÷ 같은 기준일 시가총액",
@@ -307,7 +308,8 @@ function renderTable() {
   }).join("")}</tr>`).join("");
   const wrap = $("#table-wrap");
   const scroll = { left: wrap.scrollLeft, top: wrap.scrollTop };
-  wrap.innerHTML = `<table class="grid${financials&&state.view==='KR'?' wide-financials':''}"><thead><tr class="groups">${groupRow}</tr><tr class="cols">${headRow}</tr></thead><tbody>${body}</tbody></table>`;
+  const columns = COLS.map(stockTableColumn).join("");
+  wrap.innerHTML = `<table class="grid${financials&&state.view==='KR'?' wide-financials':''}"><colgroup>${columns}</colgroup><thead><tr class="groups">${groupRow}</tr><tr class="cols">${headRow}</tr></thead><tbody>${body}</tbody></table>`;
   for (const cell of wrap.querySelectorAll("[data-return-strength]")) {
     cell.style.setProperty("--return-strength", `${cell.dataset.returnStrength}%`);
   }
@@ -317,31 +319,44 @@ function renderTable() {
   updateTablePan();
 }
 
+// Overview columns share the available desktop space. The financial timeline scrolls beyond them.
+const stockColumnWidths = {
+  name: 110, score: 40, price: 70, chg: 66, cap: 74, tv: 74, dd: 64,
+  revTtm: 64, opTtm: 64, niTtm: 64, psr: 48, per: 48, treasury: 60,
+  ym: 48, rev: 62, yoy: 60, opm: 80, spark: 72, marketWarning: 142, shortBalance: 84,
+};
+
+function stockTableColumn(column) {
+  const timeline = column.cls === "financial-year" || column.cls === "financial-spark";
+  let width = stockColumnWidths[column.key] ?? 62;
+  if (column.key === "name" && state.view !== "KR") width = narrow.matches ? 148 : 184;
+  if (timeline) width = column.cls === "financial-spark" ? 76 : 60;
+  const expand = !timeline && column.group !== "monitor" && !["dd", "score"].includes(column.key);
+  return `<col data-width="${width}"${expand ? " data-expand" : ""}${timeline ? " data-timeline" : ""}>`;
+}
+
 function fitOverviewColumns() {
-  const wrap=$('#table-wrap'),table=wrap.querySelector('.wide-financials');
-  if(!table)return;
-  const scroll=wrap.scrollLeft;
-  table.querySelector('colgroup')?.remove();
-  const heads=[...table.querySelectorAll('.cols th')];
-  const last=heads.findIndex(th=>th.querySelector('[data-sort="shortBalance"]'));
-  if(last<0)return;
-  const widths=heads.map(th=>th.getBoundingClientRect().width);
-  const compact=heads.findIndex(th=>th.classList.contains('drawdown'));
-  if(compact>=0)widths[compact]=64;
-  const natural=widths.slice(0,last+1).reduce((sum,width)=>sum+width,0);
-  const target=wrap.clientWidth;
-  if(target>=natural){
-    const fixed=compact>=0?widths[compact]:0;
-    let used=0,total=0;
-    for(let i=0;i<=last;i++){
-      if(i===compact)continue;
-      total+=widths[i];
-      const edge=Math.round(total/(natural-fixed)*(target-fixed));
-      widths[i]=edge-used;used=edge;
+  const wrap = $("#table-wrap");
+  const table = wrap.querySelector(".grid");
+  if (!table) return;
+  const cols = [...table.querySelectorAll("col")];
+  const overviewWidth = cols.reduce((sum, col) => sum + (col.hasAttribute("data-timeline") ? 0 : Number(col.dataset.width)), 0);
+  const spare = Math.max(0, wrap.clientWidth - overviewWidth);
+  const flexible = cols.filter(col => col.hasAttribute("data-expand")).length;
+  let allocated = 0;
+  let index = 0;
+  let total = 0;
+  for (const col of cols) {
+    let width = Number(col.dataset.width);
+    if (col.hasAttribute("data-expand")) {
+      const edge = Math.round(++index * spare / flexible);
+      width += edge - allocated;
+      allocated = edge;
     }
+    col.style.width = `${width}px`;
+    total += width;
   }
-  table.insertAdjacentHTML('afterbegin',`<colgroup>${widths.map(width=>`<col width="${Math.round(width)}">`).join('')}</colgroup>`);
-  wrap.scrollLeft=scroll;
+  table.style.width = `${total}px`;
 }
 
 function updateTablePan() {
