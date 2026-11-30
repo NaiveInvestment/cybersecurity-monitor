@@ -90,6 +90,7 @@ function showShortBalance(stock) {
   const row = shortBalance?.stocks?.[stock.id];
   if (balanceRatio(row) === null) return;
   const dialog = $("#short-balance-dialog");
+  dialog.dataset.stockId = stock.id;
   dialog.querySelector("h2").textContent = `${stock.name} 공매도 순보유잔고`;
   dialog.querySelector("[data-short-balance-detail]").innerHTML = `
     <p class="short-balance-date">KRX ${esc(shortBalance.asOf)} 기준</p>
@@ -99,7 +100,7 @@ function showShortBalance(stock) {
       <div><dt>같은 날 시가총액</dt><dd>${balanceWon(row.cap)}</dd></div>
       <div><dt>잔고 수량</dt><dd>${row.shares.toLocaleString("ko-KR")}주</dd></div>
     </dl>`;
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 
 let GROUPS = [
@@ -112,6 +113,15 @@ let COLUMNS = [
     cell: (s) => ({ html: `<span class="stock" title="${esc(s.market)}, ${esc(s.desc)}">${esc(s.name)}</span>${s.kind === "GL" ? `<span class="code">${esc(s.id)}</span>` : ""}` }) },
   { key: "score", group: "id", label: "점수", cls: "stock-score", sort: s => stockScore(s.id),
     cell: s => ({ html: `<button type="button" class="score-entry" data-edit-score="${esc(s.id)}" aria-label="${esc(s.name)} 점수">${stockScore(s.id) ?? "–"}</button>` }) },
+  { key: "marketWarning", group: "monitor", label: "시장경보", cls: "market-warning-cell",
+    title: "KRX 공시와 종가 기준 가격 요건", sort: (s) => s.kind === "KR" ? stockWarningBadge(s).rank : null,
+    cell: (s) => {
+      if (s.kind !== "KR") return { html: "" };
+      const badge = stockWarningBadge(s);
+      const detail = [badge.detail, badge.progress].filter(Boolean).map(line => `<small>${esc(line)}</small>`).join("");
+      return { html: `<button type="button" class="market-warning-chip is-${badge.tone}" data-market-warning="${esc(s.id)}"
+        title="${esc(badge.hint)}" aria-label="${esc([s.name, badge.label, badge.detail, badge.progress, badge.hint, "상세 보기"].filter(Boolean).join(", "))}"><span>${esc(badge.label)}</span>${detail}</button>` };
+    } },
   { key: "shortBalance", group: "monitor", label: "공매도<br>잔고율", cls: "stock-short-balance",
     title: "KRX 공매도 순보유잔고 금액 ÷ 같은 기준일 시가총액",
     sort: stock => balanceRatio(shortBalance?.stocks?.[stock.id]),
@@ -123,14 +133,6 @@ let COLUMNS = [
         title="${esc(shortBalance.asOf)} 기준 잔고 금액 보기" aria-label="${esc(stock.name)} 공매도 잔고율 ${balanceLabel(ratio)}, 상세 보기">${balanceLabel(ratio)}</button>` };
     },
   },
-  { key: "marketWarning", group: "monitor", label: "시장경보", cls: "market-warning-cell",
-    title: "KRX 공시와 종가 기준 가격 요건", sort: (s) => s.kind === "KR" ? stockWarningBadge(s).rank : null,
-    cell: (s) => {
-      if (s.kind !== "KR") return { html: "" };
-      const badge = stockWarningBadge(s);
-      return { html: `<button type="button" class="market-warning-chip is-${badge.tone}" data-market-warning="${esc(s.id)}"
-        aria-label="${esc(s.name)} 시장경보 상세${badge.label === "—" ? "" : `, ${badge.label}`}">${badge.label}</button>` };
-    } },
   { key: "price", group: "quote", label: "현재가", sort: (s, d) => d.price, cell: (s, d) => ({ html: `<a class="quote" href="${esc(s.url)}" target="_blank" rel="noopener" title="${d.nxt ? 'NXT 프리마켓, ' : ''}네이버 금융에서 열기">${fmtPrice(d.price, s.cur)}</a>`, cls: flash.has(s.id) ? `flash-${flash.get(s.id)}` : "" }) },
   { key: "chg", group: "quote", label: "등락률", sort: (s, d) => d.chg, cell: (s, d) => ({ html: d.nxt ? `<span title="NXT 프리마켓, 전일 종가 대비">${fmtPct(d.chg, 2)}</span>` : fmtPct(d.chg, 2), cls: signClass(d.chg) }) },
   { key: "cap", group: "quote", label: "시가총액", sort: (s, d) => d.cap, cell: (s, d) => ({ html: money(s, d, "cap") }) },
@@ -139,7 +141,6 @@ let COLUMNS = [
   { key: "m1", group: "ret", label: "1M", sort: (s, d) => d.m1, cell: (s, d) => periodReturnCell(d.m1) },
   { key: "m3", group: "ret", label: "3M", sort: (s, d) => d.m3, cell: (s, d) => periodReturnCell(d.m3) },
   { key: "ytd", group: "ret", label: "YTD", sort: (s, d) => d.ytd, cell: (s, d) => periodReturnCell(d.ytd) },
-  { key: "y1", group: "ret", label: "1Y", sort: (s, d) => d.y1, cell: (s, d) => periodReturnCell(d.y1) },
   { key: "dd", group: "ret", label: "52주<br>고점 대비", cls:"drawdown", sort: (s, d) => d.dd, cell: (s, d) => periodReturnCell(d.dd) },
   { key: "ym", group: "fin", label: "분기", sort: (s, d) => d.ym, cell: (s, d) => ({ html: d.ym ? d.ym.slice(2).replace("-", ".") : "-", cls: "per" }) },
   { key: "rev", group: "fin", label: "분기<br>매출", sort: (s, d) => d.rev, cell: (s, d) => ({ html: money(s, d, "rev") }) },
@@ -155,7 +156,7 @@ let COLUMNS = [
 const BASE_COLUMNS = COLUMNS.filter(column => column.group !== "monitor");
 const MONITOR_COLUMNS = COLUMNS.filter(column => column.group === "monitor");
 const BASE_GROUPS = GROUPS.map(g=>({...g}));
-const monitorGroup = { id: "monitor", label: "수급과 경보" };
+const monitorGroup = { id: "monitor", label: "경보와 수급" };
 
 function treasuryColumn(group) {
   const shareCounts = (stock) => treasuryShares?.stocks?.[stock.id];
@@ -258,7 +259,7 @@ const currentPremarket = () => isNxtPremarket(Date.now()) ? state.livePayload?.n
 
 function stockWarningBadge(stock) {
   return marketWarningBadge(marketWarnings, stock.id, Date.now(), displayedStockQuote(stock, currentPremarket()),
-    snapshot.indices[stock.market]?.q, shortHeatEntry(stock.id));
+    snapshot.indices[stock.market]?.q, shortHeatEntry(stock.id), stock.market);
 }
 
 function renderTable() {
@@ -292,7 +293,10 @@ function renderTable() {
     const sorted = state.sort.key === column.key ? ` aria-sort="${state.sort.dir === "asc" ? "ascending" : "descending"}"` : "";
     const classes = [column.cls || "", firstOfGroup.has(column.key) && column.group !== "id" ? "g-start" : ""].filter(Boolean).join(" ");
     const title = column.title ? ` title="${esc(column.title)}"` : "";
-    const inner = column.sort ? `<button type="button" class="sort" data-sort="${column.key}"${title}>${column.label}</button>` : column.label;
+    const label = column.key === "shortBalance" && shortBalance?.asOf
+      ? `공매도 잔고율<small class="stock-balance-asof">${esc(shortBalance.asOf.slice(5).replace("-", "/"))} 기준</small>`
+      : column.label;
+    const inner = column.sort ? `<button type="button" class="sort" data-sort="${column.key}"${title}>${label}</button>` : label;
     return `<th scope="col" class="${classes}"${sorted}>${inner}</th>`;
   }).join("");
   const body = rows.map(({ stock, d }) => `<tr>${COLS.map((column) => {
@@ -319,7 +323,7 @@ function fitOverviewColumns() {
   const scroll=wrap.scrollLeft;
   table.querySelector('colgroup')?.remove();
   const heads=[...table.querySelectorAll('.cols th')];
-  const last=heads.findIndex(th=>th.querySelector('[data-sort="marketWarning"]'));
+  const last=heads.findIndex(th=>th.querySelector('[data-sort="shortBalance"]'));
   if(last<0)return;
   const widths=heads.map(th=>th.getBoundingClientRect().width);
   const compact=heads.findIndex(th=>th.classList.contains('drawdown'));
@@ -421,7 +425,7 @@ function shortHeatEntry(id) {
 }
 
 function refreshShortHeat() {
-  if (shortHeatRequest || document.hidden || !$("#market-warning-dialog").open) return;
+  if (shortHeatRequest || document.hidden) return;
   const repo = meta.live?.repo;
   const path = repo ? `https://raw.githubusercontent.com/${repo}/short-heat/short-heat.json` : "data/short-heat.json";
   shortHeatRequest = fetch(`${path}?minute=${Math.floor(Date.now() / 60000)}`,
@@ -429,6 +433,7 @@ function refreshShortHeat() {
     .then(response => response.ok ? response.json() : null).then(next => {
       if (next?.checkedAt && next?.stocks && (!shortHeat || next.checkedAt > shortHeat.checkedAt)) {
         shortHeat = next;
+        renderTable();
         refreshOpenWarning();
       }
     }).catch(() => {}).finally(() => { shortHeatRequest = null; });
@@ -595,19 +600,21 @@ async function main() {
     return;
   }
   baseQuotes=Object.fromEntries(snapshot.stocks.map(s=>[s.id,structuredClone(s.q)]));
-  const [annual, positions, scores, treasury, warnings, balances] = await Promise.all([
+  const [annual, positions, scores, treasury, warnings, balances, heat] = await Promise.all([
     loadJson("data/financials.json").catch(() => null),
     loadJson("data/positions.json").catch(() => null),
     meta.stockScores ? loadJson(meta.stockScores).catch(() => null) : null,
     loadJson("data/treasury-shares.json").catch(() => null),
     loadJson("data/market-warnings.json").catch(() => null),
     loadJson("data/short-balance.json").catch(() => null),
+    meta.live?.repo ? null : loadJson("data/short-heat.json").catch(() => null),
   ]);
   bindScores(snapshot.stocks, scores, renderTable);
   financials = annual;
   treasuryShares = treasury;
   marketWarnings = warnings;
   shortBalance = balances;
+  shortHeat = heat;
   bindMarketWarnings($("#market-warning-dialog"));
   if (positions?.period && Array.isArray(positions.stocks)) {
     filingPeriod = positions.period;
@@ -626,7 +633,27 @@ async function main() {
 
   narrow.addEventListener("change", renderTable);
   setInterval(refreshStatus, 60000);
+  refreshShortHeat();
   setInterval(refreshShortHeat, 60000);
+  async function refreshBalance() {
+    if (document.hidden) return;
+    const next = await loadJson("data/short-balance.json").catch(() => null);
+    if (next?.stocks && next.asOf >= (shortBalance?.asOf || "") &&
+        (next.asOf !== shortBalance?.asOf || JSON.stringify(next.stocks) !== JSON.stringify(shortBalance.stocks))) {
+      shortBalance = next;
+      renderTable();
+      const dialog = $("#short-balance-dialog");
+      const stock = snapshot.stocks.find(row => row.id === dialog.dataset.stockId);
+      if (dialog.open && stock) {
+        if (balanceRatio(next.stocks[stock.id]) === null) dialog.close();
+        else showShortBalance(stock);
+      }
+    }
+  }
+  setInterval(refreshBalance, 5 * 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { refreshShortHeat(); refreshBalance(); }
+  });
   setInterval(async () => {
     const next = await loadJson("data/market-warnings.json").catch(() => null);
     if (next?.checkedAt && next.checkedAt !== marketWarnings?.checkedAt) {

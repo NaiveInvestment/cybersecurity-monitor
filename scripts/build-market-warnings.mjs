@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fetchDaily, fetchIndexRealtime, mapLimit } from "../src/naver.mjs";
+import { fetchDaily, fetchIndexRealtime, getJson, mapLimit } from "../src/naver.mjs";
 import { addDays, fetchKindWarnings, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
 import { loadUniverse, ROOT } from "../src/universe.mjs";
@@ -28,16 +28,23 @@ function save(path, data) {
 }
 
 const marketCodes = [...new Set(stocks.map(stock => stock.market))];
-const [indices, histories, marketQuotes] = await Promise.all([
+const [indices, histories, marketQuotes, statusChecks] = await Promise.all([
   Promise.all(marketCodes.map(async code => [code,
     await fetchDaily("KR", code, { ...range, type: "index" }).catch(() => [])])),
   mapLimit(stocks, 7, stock => fetchDaily("KR", stock.code, range)),
   fetchIndexRealtime("KR", marketCodes, { attempts: 1 }).catch(() => ({})),
+  mapLimit(stocks, 6, async stock => {
+    const basic = await getJson(`https://m.stock.naver.com/api/stock/${stock.code}/basic`, { attempts: 1 });
+    if (basic?.itemCode !== stock.code || !basic.stockName) throw new Error("종목 현황 확인 필요");
+    return basic.marketAlertType?.text || "";
+  }),
 ]);
 const byMarket = Object.fromEntries(indices);
 const from = addDays(today, -38);
 const until = addDays(today, 7);
-const kindResponses = await Promise.allSettled(levels.map(level => fetchKindWarnings(level, from, until)));
+const longFrom = addDays(until, -364);
+const kindResponses = await Promise.allSettled(levels.map(level =>
+  fetchKindWarnings(level, level === "attention" ? from : longFrom, until)));
 const errors = {};
 const official = Object.fromEntries(levels.map((level, index) => {
   const result = kindResponses[index];
@@ -73,13 +80,22 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const next = sessions.find(day => day > today);
   const latest = permittedDates.at(-1);
   const nextReady = next && sessions[sessions.indexOf(next) - 1] === latest;
-  return [stock.id, { official: officialForStock(stock, official, today, calendar),
+  const designation = officialForStock(stock, official, today, calendar);
+  const crossCheck = statusChecks[index];
+  const names = { attention: "투자주의", warning: "투자경고", danger: "투자위험" };
+  const currentLevels = designation.active.map(n => names[n.level]);
+  if (crossCheck.error && !currentLevels.length) designation.complete = false;
+  if (crossCheck.value && !currentLevels.includes(crossCheck.value)) {
+    designation.complete = false;
+    designation.recheck = ["투자주의", "투자경고", "투자위험"].includes(crossCheck.value) ? crossCheck.value : "";
+  }
+  return [stock.id, { official: designation,
     prices: priceChecks(history, benchmark, cutoff),
     intraday: sessionBases(today), nextSession: nextReady ? sessionBases(next) : null }];
 }));
 const payload = { checkedAt: new Date(now).toISOString(), officialDate: today, source: KIND_WARNINGS, errors, stocks: rows };
 save(join(outDir, "market-warnings.json"), payload);
-if (evidence) save(evidence, { payload, filters: { from, until }, official, indices: byMarket,
+if (evidence) save(evidence, { payload, filters: { from, longFrom, until }, official, indices: byMarket,
   history: Object.fromEntries(stocks.map((stock, index) => [stock.id, histories[index].value || []])) });
 console.log(`시장경보: 공시 ${3 - Object.keys(errors).length}/3, 가격 비교 ${Object.values(rows)
   .filter(row => row.prices?.checks.some(check => check.result !== null)).length}/${stocks.length}`);

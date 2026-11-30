@@ -91,7 +91,7 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
           evaluateWarningRule({ id, days, threshold, multiple }, close, anchors[days]));
         return { prices: { date: closed.date, close, checks, annual: null,
           high15: closed.high14 == null ? null : Math.max(close, closed.high14) },
-        intraday: false, liveQuote, kiwoomClose: true };
+        priorHigh14: closed.high14, intraday: false, liveQuote, kiwoomClose: true };
       }
       return { prices: settled, intraday: false, liveQuote };
     }
@@ -101,7 +101,7 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
       high15: aggregate?.high14 == null ? Math.max(close, settled.high15 || 0) : Math.max(close, aggregate.high14),
       checks: settled.checks.map(rule => evaluateWarningRule(rule, close, anchors?.[rule.days])),
       annual: annualComparison(close, base, annual?.indexReturn) },
-    intraday: false, liveQuote, kiwoomClose: true };
+    priorHigh14: aggregate?.high14, intraday: false, liveQuote, kiwoomClose: true };
   }
   const indexAt = Date.parse(indexQuote?.at);
   const validIndex = intraday ? freshRegular(indexQuote, now) :
@@ -123,7 +123,7 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   const annual = annualComparison(close, yearClose, indexReturn);
   const high14 = aggregate?.high14 ?? previous?.nextHigh14 ?? (basis.tradingSession ? null : basis.high14);
   return { activeBasis: basis, prices: { date: basis.date, close, high15: high14 == null ? null : Math.max(close, high14),
-    checks, annual, overheat: basis.overheat }, intraday, liveQuote,
+    checks, annual, overheat: basis.overheat }, priorHigh14: high14, intraday, liveQuote,
     kiwoomClose: !intraday };
 }
 
@@ -140,40 +140,80 @@ export function validOfficial(feed, now = Date.now()) {
   return age >= -60000 && age <= 12 * 3600000 && feed.officialDate === localDay(now);
 }
 
-export function marketWarningBadge(feed, id, now = Date.now(), quote = null, index = null, snapshot = null) {
+function announcedStep(notice) {
+  const label = noticeLabel(notice);
+  if (label === "재지정 예고") return "투자경고 재지정예고";
+  if (/투자위험.*예고/.test(notice.reason || "")) return "투자위험 지정예고";
+  if (/투자경고.*예고/.test(notice.reason || "")) return "투자경고 지정예고";
+  return "";
+}
+
+export function marketWarningBadge(feed, id, now = Date.now(), quote = null, index = null, snapshot = null, market = "KOSDAQ") {
   const row = feed?.stocks?.[id];
-  const current = validOfficial(feed, now);
-  const notice = row?.official?.active[0];
-  if (notice && current) return { label: noticeLabel(notice), tone: notice.level,
-    rank: { danger: 90, warning: 80, attention: 60 }[notice.level] };
-  const upcoming = row?.official?.upcoming[0];
-  if (upcoming && current) {
-    const label = noticeLabel(upcoming);
-    return { label: label.endsWith("예고") ? label : label.replace("투자", "") + " 예정", tone: upcoming.level, rank: 50 };
+  const official = row?.official;
+  const unknown = { label: "공시 미확인", detail: "", tone: "unknown", rank: 1, hint: "KRX 지정 현황 확인 중" };
+  if (!validOfficial(feed, now) || !official) return unknown;
+  const activeRows = official.active || [];
+  const active = activeRows[0];
+  const upcoming = official.upcoming?.[0];
+  const activeStep = activeRows.map(announcedStep).find(Boolean) || "";
+  const label = active ? `${levels[active.level]} 지정 중` : official.complete ? "현재 미지정" : unknown.label;
+  const badge = { label, tone: active?.level || "quiet", detail: "", rank: { danger: 90, warning: 80, attention: 60 }[active?.level] || 0,
+    hint: active ? `KRX ${active.effective} 지정 / ${active.reason || label}` : official.complete ? "현재 KRX 시장경보 미지정" : unknown.hint };
+  if (upcoming) {
+    const upcomingStep = official.upcoming.filter(n => n.effective === upcoming.effective).map(announcedStep).find(Boolean);
+    return { ...badge, rank: Math.max(badge.rank, 55), detail: `${levels[upcoming.level]} 지정 예정`,
+      hint: `${badge.hint} / ${upcoming.effective} ${levels[upcoming.level]} 적용 예정${upcomingStep ? " / " + upcomingStep : ""}` };
   }
-  if (!current || !row?.official?.complete) return { label: "확인 대기", tone: "unknown", rank: 30 };
-  const priceView = warningPriceView(row, quote, index, now, snapshot);
-  if (priceView.pending) return { label: "종가 대기", tone: "quiet", rank: 1 };
-  const prices = priceView.prices;
-  const priceAge = Date.parse(localDay(now)) - Date.parse(prices?.date);
-  if (!prices || !(priceAge >= 0 && priceAge <= 7 * referenceDayMs) ||
-      !prices.checks.some(check => Number.isFinite(check.result))) {
-    return { label: "시세 미확인", tone: "quiet", rank: 1 };
+  if (official.recheck && !official.complete) return { ...badge, detail: `${official.recheck} 공시 확인 중`, rank: Math.max(badge.rank, 30) };
+  const watch = official.monitoring;
+  const day = localDay(now);
+  const monitoring = official.complete && watch && watch.effective <= day && day <= watch.end;
+  const announced = activeStep || (monitoring ? "투자경고 지정예고" : "");
+  if (announced) {
+    badge.detail = announced;
+    badge.rank = Math.max(65, badge.rank);
+    badge.hint += ` / ${announced}${monitoring ? " / 판단 기한 " + watch.end : ""}`;
   }
-  const publicChecks = prices.checks.filter(check => check.multiple && Number.isFinite(check.result));
-  if (publicChecks.some(check => check.pricePass)) return { label: "가격 충족", tone: "price", rank: 40 };
-  const close = prices.close;
-  if (publicChecks.some(check => check.cutoffPrice - close <= close * monitorGap)) {
-    return { label: "가격 근접", tone: "price", rank: 35 };
+  if ((!active && !official.complete) || active?.level === "danger") return active ? badge : unknown;
+  if (active?.level === "warning" || (announced && !(monitoring && watch.rules.length))) return badge;
+
+  const view = warningPriceView(row, quote, index, now, snapshot);
+  const prices = view.prices;
+  if (view.pending || !(view.intraday || view.kiwoomClose) || prices?.date !== day || !usablePrice(prices.close)) {
+    badge.hint += " / 당일 KRX 비교 시세 확인 중";
+    return badge;
   }
-  if (prices.checks.some(check => !check.multiple && check.pricePass) ||
-      prices.annual?.excess >= 200) return { label: "추가 요건", tone: "price", rank: 34 };
-  if (prices.checks.some(check => !check.multiple && Number.isFinite(check.cutoffPrice) &&
-    check.cutoffPrice - close <= close * monitorGap) ||
-    prices.annual?.cutoffPrice - close <= close * monitorGap) {
-    return { label: "조건 근접", tone: "price", rank: 33 };
-  }
-  return { label: "—", tone: "quiet", rank: 0 };
+  // Only price-based rapid-rise routes. The exchange decides the actual designation.
+  const ids = ["quick", "short", "medium"];
+  const observed = view.intraday ? snapshot?.live?.date === day ? snapshot.live.alertBases :
+    snapshot?.closed?.date === view.activeBasis?.previousDate ? snapshot?.closed?.nextAlertBases : null :
+    snapshot?.closed?.date === day ? snapshot.closed.alertBases : null;
+  const valid = prices.checks.filter(r => ids.includes(r.id) && usablePrice(r.cutoffPrice) && Number.isFinite(r.result)
+    && usablePrice(observed?.[r.days]?.close) && observed[r.days].date === r.baseDate);
+  const routes = announced ? watch.rules : valid.map(r => ({ id: r.id, high: false }));
+  const levelsToCheck = routes.flatMap(route => {
+    const rule = valid.find(r => r.id === route.id);
+    if (!rule || (route.high && !usablePrice(view.priorHigh14))) return [];
+    const cutoff = Math.max(rule.cutoffPrice, route.high ? view.priorHigh14 : 0);
+    const target = market === "KOSDAQ" ? kosdaqPriceLevel(cutoff) : cutoff;
+    return [{ rule, target, high: route.high }];
+  });
+  if (announced && levelsToCheck.length !== routes.length) return badge;
+  const hit = levelsToCheck.filter(r => r.target <= prices.close).sort((a,b) => b.target - a.target)[0];
+  const closest = hit || levelsToCheck.sort((a,b) => a.target - b.target)[0];
+  if (!closest) return badge;
+  const difference = closest.target - prices.close;
+  if (!hit && difference > prices.close * monitorGap) return badge;
+  const pct = gap(prices.close, closest.target).toFixed(2);
+  const detail = announced || (active ? "투자경고 예고 후보" : "투자주의 후보");
+  const progress = hit
+    ? closest.high ? `${won(closest.target)} 가격 기준 도달` : `${closest.rule.days}거래일 +${closest.rule.threshold}% 도달`
+    : `${won(closest.target)}까지 ${pct}% 남음`;
+  const basis = `${prices.date} KRX ${view.intraday ? "장중" : "종가"} ${won(prices.close)}`;
+  const condition = `${closest.rule.days}거래일 +${closest.rule.threshold}%${closest.high ? ", 최근 15거래일 최고 종가 요건 포함" : ""}`;
+  return { ...badge, detail, progress, tone: active?.level || "price", rank: Math.max(badge.rank, hit ? 46 : 40),
+    hint: `${badge.hint} / ${basis} / ${condition}, 기준 ${won(closest.target)} / ${hit ? "가격 요건 도달" : won(difference) + " (" + pct + "%) 남음"} / 실제 지정은 추가 요건과 KRX 공시로 확인` };
 }
 
 function approvalLine(row) {
@@ -376,8 +416,11 @@ export function bindMarketWarnings(dialog) {
 
 export function updateMarketWarningPrices(dialog, feed, stock, quote, indexQuote, shortHeat) {
   const row = feed?.stocks?.[stock.id];
-  const view = warningPriceView(row, quote, indexQuote, Date.now(), shortHeat);
+  const now = Date.now();
+  const view = warningPriceView(row, quote, indexQuote, now, shortHeat);
+  const badge = marketWarningBadge(feed, stock.id, now, quote, indexQuote, shortHeat, stock.market);
   for (const [selector, content] of [
+    [".warning-signal", badge.detail ? `<strong>${esc(badge.detail)}</strong><p>${esc(badge.hint)}</p>` : ""],
     [".warning-overview", renderPriceOverview(view, quote, stock.market, shortHeat,
       validOfficial(feed) ? { ...row?.official, officialDate: feed.officialDate } : null)],
     [".warning-rule-data", priceTable(view.prices, view.intraday, view.pending)],
@@ -399,7 +442,7 @@ export function showMarketWarnings(dialog, feed, stock, quote, indexQuote, short
   const upcoming = official?.upcoming || [];
   const history = official?.attentionHistory;
   const first = active[0] || upcoming[0];
-  const officialStatus = !visible ? "공시 확인 대기" : active.length ? noticeLabel(first) :
+  const officialStatus = !visible ? "공시 확인 대기" : active.length ? levels[first.level] :
     !official?.complete ? "공시 확인 대기" : upcoming.length ? `${noticeLabel(first)} (${dateLabel(first.effective)} 적용)` :
     "공식 지정 공시 없음";
   const counts = history ? `최근 15거래일 투자주의 공시 ${new Set(history.map(item => item.effective)).size}일` :
@@ -413,6 +456,7 @@ export function showMarketWarnings(dialog, feed, stock, quote, indexQuote, short
       <div><span>KRX 공식 시장경보</span><strong>${esc(officialStatus)}</strong></div>
       <a href="${kindLink}" target="_blank" rel="noopener noreferrer">${checked} ↗</a>
     </div>
+    <div class="warning-signal"></div>
     <div class="warning-overview"></div>
     <details class="warning-breakdown"><summary>가격 요건 전체 보기</summary>
       <div class="warning-rule-data"></div>

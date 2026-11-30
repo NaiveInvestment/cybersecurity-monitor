@@ -86,7 +86,7 @@ function matchesStock(stock, row) {
   return [stock.name, ...(olderNames[stock.code] || [])].some(alias => name === stockName(alias));
 }
 
-export function officialForStock(stock, results, today, sessions) {
+export function officialForStock(stock, results, today, sessions, tracked = {}) {
   const rows = Object.values(results).flatMap(result => result?.rows || []).filter(row => matchesStock(stock, row));
   const active = rows.filter(row => row.level === "attention" ? row.effective === today :
     row.effective <= today && (!row.released || row.released > today))
@@ -98,7 +98,20 @@ export function officialForStock(stock, results, today, sessions) {
     row.level === "attention" && recentSessions.has(row.effective)).sort(compareDate) : null;
   const unresolved = Object.values(results).flatMap(result => result?.rows || []).some(row =>
     row.code === stock.code.slice(0, 5) && !preferred.test(stockName(row.name)) && !matchesStock(stock, row));
-  return { active, upcoming, attentionHistory,
+  const notices = rows.filter(n => n.level === "attention" && /투자경고.*예고/.test(n.reason) && n.effective <= today).sort(compareDate);
+  let monitoring;
+  for (const n of notices) {
+    const key = [n.level, n.announced, n.effective, n.reason].join("/");
+    const terms = tracked[key]?.terms;
+    if (!isoDay(terms?.end) || terms.end < today || rows.some(r => r.level !== "attention"
+        && r.effective >= n.effective && r.effective <= today)) continue;
+    const rules = (Array.isArray(terms.rules) ? terms.rules : []).filter(id =>
+      ["quick", "short", "medium"].includes(id) && terms.priceOnlyRules?.includes(id)
+      && typeof terms.highByRule?.[id] === "boolean").map(id => ({ id, high: terms.highByRule[id] }));
+    monitoring = { effective: n.effective, end: terms.end, rules };
+    break;
+  }
+  return { active, upcoming, attentionHistory, ...(monitoring ? { monitoring } : {}),
     complete: !unresolved && Object.keys(kinds).every(level => results[level] != null) };
 }
 

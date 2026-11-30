@@ -135,6 +135,11 @@ main { padding: 12px 18px 28px; }
   border:1px solid transparent; border-radius:4px; padding:2px 5px;
   background:transparent; color:var(--muted); font:inherit; font-weight:700;
 }
+.grid .market-warning-chip { display:inline-grid; gap:2px; text-align:center; line-height:1.2; }
+.grid .market-warning-chip small { display:block; font-size:11px; white-space:nowrap; }
+.grid .market-warning-chip.is-price span { color:var(--ink); font-weight:500; }
+.grid .market-warning-chip.is-quiet { font-weight:400; }
+.grid .stock-balance-asof { display:block; color:var(--muted); font-size:10px; font-weight:400; }
 .grid .market-warning-chip:hover, .grid .market-warning-chip:focus-visible { border-color:currentColor; }
 .grid .market-warning-chip.is-attention { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--surface)); }
 .grid .market-warning-chip.is-warning, .grid .market-warning-chip.is-danger { color:var(--pos); background:color-mix(in srgb,var(--pos) 12%,var(--surface)); }
@@ -146,6 +151,8 @@ main { padding: 12px 18px 28px; }
   border-radius:var(--radius); background:var(--surface); color:var(--ink);
 }
 #market-warning-dialog::backdrop { background:rgb(0 0 0 / 48%); }
+.warning-signal:not(:empty) { padding:8px 0 3px; }
+.warning-signal p { margin:3px 0; font-size:12px; color:var(--muted); }
 #market-warning-dialog header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 #market-warning-dialog h2 { margin:0; font-size:18px; }
 #market-warning-dialog header button { border:1px solid var(--line-strong); border-radius:4px; min-width:32px; min-height:32px; color:var(--ink); background:var(--surface-2); font-size:18px; }

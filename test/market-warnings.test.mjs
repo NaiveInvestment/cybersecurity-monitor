@@ -39,8 +39,9 @@ test("official designations are effective-dated and exclude preferred shares and
   const partial = officialForStock(stock, { attention: { rows: [] }, warning: { rows: [] } }, today, dates);
   assert.equal(partial.complete, false);
   const feed = { officialDate: today, checkedAt: new Date(now).toISOString(), stocks: { [stock.code]: { official } } };
-  assert.equal(marketWarningBadge(feed, stock.code, now).label, "경고 예고");
-  assert.equal(marketWarningBadge(feed, stock.code, now + 24 * 3600000).label, "확인 대기");
+  assert.equal(marketWarningBadge(feed, stock.code, now).label, "투자주의 지정 중");
+  assert.equal(marketWarningBadge(feed, stock.code, now).detail, "투자경고 지정 예정");
+  assert.equal(marketWarningBadge(feed, stock.code, now + 24 * 3600000).label, "공시 미확인");
 });
 
 test("close selection, windows, equality and 15-day index multiplier", () => {
@@ -245,4 +246,52 @@ test("a finalized historical comparison uses KRX yearly closes with the matching
   const view = warningPriceView({prices:settled},null,null,Date.parse("2026-11-28T08:00:00+09:00"),{closed});
   assert.equal(kosdaqPriceLevel(view.prices.annual.cutoffPrice),10000);
   assert.equal(view.prices.annual.stockReturn,100*(2580-3570)/3570);
+});
+
+test("status and price-only signals use the session KRX close, tick and current-price denominator", () => {
+  const at = Date.parse(today + "T16:00:00+09:00");
+  const base = {date: "2026-11-20", close: 15370};
+  const official = { complete: true, active: [], upcoming: [] };
+  const rule = {id:"short", days:5, threshold:60, multiple:5, baseDate:base.date};
+  const account = {id:"shortAccounts", days:5, threshold:45, baseDate:base.date};
+  const record = { official, intraday:{date:today,tradingSession:true,checks:[rule,account]} };
+  const feed = {officialDate:today,checkedAt:new Date(at).toISOString(),stocks:{A:record}};
+  const chip = (price) => marketWarningBadge(feed,"A",at,null,null,{closed:{date:today,close:price,alertBases:{5:base}}});
+  assert.equal(chip(23000).detail,"");
+  assert.equal(chip(24000).label,"현재 미지정");
+  assert.equal(chip(24000).detail,"투자주의 후보");
+  assert.equal(chip(24000).progress,"24,600원까지 2.50% 남음");
+  assert.match(chip(24000).hint,/24,600원.*600원/);
+  assert.equal(chip(24600).detail,"투자주의 후보");
+  assert.equal(chip(24600).progress,"5거래일 +60% 도달");
+  assert.equal(marketWarningBadge(feed,"A",at,{nxt:true,p:28000}).detail,"");
+  official.active=[row("attention",today,null,stock.name,"소수계좌"),row("attention",today,null,stock.name,"투자경고 지정예고")];
+  assert.equal(chip(23000).detail,"투자경고 지정예고");
+  official.active=[];
+  official.monitoring={effective:today,end:today,rules:[{id:"short",high:false}]};
+  assert.equal(chip(24000).detail,"투자경고 지정예고");
+  assert.equal(chip(24000).progress,"24,600원까지 2.50% 남음");
+  official.monitoring.rules=[{id:"short",high:true}];
+  const high = marketWarningBadge(feed,"A",at,null,null,{closed:{date:today,close:28000,high14:26500,alertBases:{5:base}}});
+  assert.equal(high.detail,"투자경고 지정예고");
+  assert.equal(high.progress,"26,500원 가격 기준 도달");
+  assert.match(high.hint,/기준 26,500원/);
+  official.monitoring.end=addDays(today,-1);
+  assert.equal(chip(24000).detail,"투자주의 후보");
+  assert.equal(chip(24000).progress,"24,600원까지 2.50% 남음");
+});
+
+test("monitoring continues through the documented deadline and keeps independent price routes", () => {
+  const prior = row("attention",addDays(today,-3),null,stock.name,"투자경고 지정예고");
+  const results = {attention:{rows:[prior]},warning:{rows:[]},danger:{rows:[]}};
+  const key = [prior.level,prior.announced,prior.effective,prior.reason].join("/");
+  const terms = {end:today, rules:["shortAccounts","short"], allPriceRoutes:true,
+    priceOnlyRules:["short"], highByRule:{shortAccounts:true,short:true}};
+  const tracked = {[key]:{terms}};
+  const official = officialForStock(stock,results,today,dates,tracked);
+  assert.equal(official.active.length,0);
+  assert.deepEqual(official.monitoring.rules,[{id:"short",high:true}]);
+  assert.equal(officialForStock(stock,results,addDays(today,1),dates,tracked).monitoring,undefined);
+  results.warning.rows.push(row("warning",today));
+  assert.equal(officialForStock(stock,results,today,dates,tracked).monitoring,undefined);
 });
