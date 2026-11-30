@@ -212,18 +212,20 @@ export function marketWarningBadge(feed, id, now = Date.now(), quote = null, ind
     : `${won(closest.target)}까지 ${pct}% 남음`;
   const basis = `${prices.date} KRX ${view.intraday ? "장중" : "종가"} ${won(prices.close)}`;
   const condition = `${closest.rule.days}거래일 +${closest.rule.threshold}%${closest.high ? ", 최근 15거래일 최고 종가 요건 포함" : ""}`;
-  return { ...badge, detail, progress, priceGap: hit ? "가격 도달" : `${pct}% 남음`, tone: active?.level || "price", rank: Math.max(badge.rank, hit ? 46 : 40),
+  return { ...badge, detail, progress, priceState: hit ? "도달" : "근접", tone: active?.level || "price", rank: Math.max(badge.rank, hit ? 46 : 40),
     hint: `${badge.hint} / ${basis} / ${condition}, 기준 ${won(closest.target)} / ${hit ? "가격 요건 도달" : won(difference) + " (" + pct + "%) 남음"} / 실제 지정은 추가 요건과 KRX 공시로 확인` };
 }
 
 export function compactMarketWarning(badge) {
-  if (badge.detail === "투자주의 후보") return { primary: "주의 후보", note: badge.priceGap };
-  const primary = badge.label.replace(" 지정 중", "").replace("현재 ", "");
-  if (badge.detail.endsWith("공시 확인 중")) {
-    return primary === "공시 미확인" ? { primary: "공시 확인 중", note: "" } : { primary, note: "공시 확인 중" };
-  }
-  const note = badge.detail.replace(/^투자/, "").replace(" 지정예고", "예고").replace(" 지정 예정", " 예정");
-  return { primary, note };
+  if (badge.detail === "투자주의 후보") return `주의 후보 ${badge.priceState}`;
+  const current = badge.label.replace(" 지정 중", "").replace("현재 ", "");
+  if (!badge.detail) return current;
+  if (badge.detail.endsWith("공시 확인 중")) return current === "공시 미확인" ? "공시 확인 중" : current;
+  const next = badge.detail.replace(/^투자/, "").replace(" 지정예고", "예고").replace(" 지정 예정", "예정");
+  if (!badge.label.endsWith(" 지정 중")) return next;
+  if (next === "경고 재지정예고") return `${current.slice(2)}/재예고`;
+  if (next === "경고 예고 후보") return `${current.slice(2)}/예고후보`;
+  return `${current.slice(2)}/${next}`;
 }
 
 function approvalLine(row) {

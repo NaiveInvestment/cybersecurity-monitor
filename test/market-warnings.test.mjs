@@ -259,16 +259,17 @@ test("status and price-only signals use the session KRX close, tick and current-
   const chip = (price) => marketWarningBadge(feed,"A",at,null,null,{closed:{date:today,close:price,alertBases:{5:base}}});
   assert.equal(chip(23000).detail,"");
   assert.equal(chip(24000).label,"현재 미지정");
-  assert.deepEqual(compactMarketWarning(chip(24000)), { primary:"주의 후보", note:"2.50% 남음" });
+  assert.equal(compactMarketWarning(chip(24000)), "주의 후보 근접");
   assert.equal(chip(24000).detail,"투자주의 후보");
   assert.equal(chip(24000).progress,"24,600원까지 2.50% 남음");
   assert.match(chip(24000).hint,/24,600원.*600원/);
   assert.equal(chip(24600).detail,"투자주의 후보");
   assert.equal(chip(24600).progress,"5거래일 +60% 도달");
-  assert.deepEqual(compactMarketWarning(chip(24600)), { primary:"주의 후보", note:"가격 도달" });
+  assert.equal(compactMarketWarning(chip(24600)), "주의 후보 도달");
   assert.equal(marketWarningBadge(feed,"A",at,{nxt:true,p:28000}).detail,"");
   official.active=[row("attention",today,null,stock.name,"소수계좌"),row("attention",today,null,stock.name,"투자경고 지정예고")];
   assert.equal(chip(23000).detail,"투자경고 지정예고");
+  assert.equal(compactMarketWarning(chip(23000)), "주의/경고예고");
   official.active=[];
   official.monitoring={effective:today,end:today,rules:[{id:"short",high:false}]};
   assert.equal(chip(24000).detail,"투자경고 지정예고");
@@ -276,7 +277,7 @@ test("status and price-only signals use the session KRX close, tick and current-
   official.monitoring.rules=[{id:"short",high:true}];
   const high = marketWarningBadge(feed,"A",at,null,null,{closed:{date:today,close:28000,high14:26500,alertBases:{5:base}}});
   assert.equal(high.detail,"투자경고 지정예고");
-  assert.deepEqual(compactMarketWarning(high), { primary:"미지정", note:"경고예고" });
+  assert.equal(compactMarketWarning(high), "경고예고");
   assert.equal(high.progress,"26,500원 가격 기준 도달");
   assert.match(high.hint,/기준 26,500원/);
   official.monitoring.end=addDays(today,-1);

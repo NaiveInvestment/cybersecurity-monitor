@@ -118,10 +118,10 @@ let COLUMNS = [
     cell: (s) => {
       if (s.kind !== "KR") return { html: "" };
       const badge = stockWarningBadge(s);
-      const { primary, note } = compactMarketWarning(badge);
+      const label = compactMarketWarning(badge);
       const title = [badge.label, badge.detail, badge.progress, badge.hint].filter(Boolean).join(" / ");
       return { html: `<button type="button" class="market-warning-chip is-${badge.tone}" data-market-warning="${esc(s.id)}"
-        title="${esc(title)}" aria-label="${esc(s.name + ", " + title + ", 상세 보기")}"><span>${esc(primary)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>` };
+        title="${esc(title)}" aria-label="${esc(s.name + ", " + title + ", 상세 보기")}">${esc(label)}</button>` };
     } },
   { key: "shortBalance", group: "monitor", label: "공매도<br>잔고율", cls: "stock-short-balance",
     title: "KRX 공매도 순보유잔고 금액 ÷ 같은 기준일 시가총액",
@@ -321,15 +321,16 @@ function renderTable() {
 
 // Overview columns share the available desktop space. The financial timeline scrolls beyond them.
 const stockColumnWidths = {
-  name: 110, score: 40, price: 70, chg: 66, cap: 74, tv: 74, dd: 64,
+  name: 124, score: 40, price: 70, chg: 66, cap: 74, tv: 74, dd: 64,
   revTtm: 64, opTtm: 64, niTtm: 64, psr: 48, per: 48, treasury: 60,
-  ym: 48, rev: 62, yoy: 60, opm: 80, spark: 72, marketWarning: 142, shortBalance: 84,
+  ym: 48, rev: 62, yoy: 60, opm: 80, spark: 72, marketWarning: 100, shortBalance: 94,
 };
 
 function stockTableColumn(column) {
   const timeline = column.cls === "financial-year" || column.cls === "financial-spark";
   let width = stockColumnWidths[column.key] ?? 62;
-  if (column.key === "name" && state.view !== "KR") width = narrow.matches ? 148 : 184;
+  if (column.key === "name" && state.view !== "KR") width = narrow.matches ? 172 : 210;
+  if (column.group === "ret" && column.key !== "dd") width = 67;
   if (timeline) width = column.cls === "financial-spark" ? 76 : 60;
   const expand = !timeline && column.group !== "monitor" && !["dd", "score"].includes(column.key);
   return `<col data-width="${width}"${expand ? " data-expand" : ""}${timeline ? " data-timeline" : ""}>`;
