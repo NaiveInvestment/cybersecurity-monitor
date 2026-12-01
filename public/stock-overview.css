@@ -83,6 +83,8 @@ body.app .security-alert-widget {
   .sector-actions summary, .activity-actions summary, .activity-composition-link { padding-block: 7px; }
 }
 @media (max-width: 375px) {
+  .stock-overview .kpi { overflow-x: auto; }
+  .stock-overview .kpi :is(th, td) { padding-inline: 2px; }
   .market-charts .seg-switch button { padding-inline: 4px; }
 }
 

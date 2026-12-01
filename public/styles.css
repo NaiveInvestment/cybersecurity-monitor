@@ -113,6 +113,7 @@ main { padding: 12px 18px 28px; }
 .grid .name .stock { font-weight:700; color:var(--ink); }
 .grid .name .code { margin-left: 6px; color: var(--muted); font-size: 11px; }
 .grid .quote-session { display: block; color: var(--muted); font-size: 11px; line-height: 1.25; font-weight: 400; }
+.grid .session-price .quote-session { font-size: 12px; }
 .grid td a.quote:hover { color: var(--brand); }
 .grid tbody tr:hover td, .grid tbody tr:hover th { background: var(--surface-2); }
 .grid td.tag { color: var(--muted); text-align: left; }

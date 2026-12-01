@@ -105,6 +105,16 @@ function showShortBalance(stock) {
   if (!dialog.open) dialog.showModal();
 }
 
+function priceCell(stock, price, session, at, shortLabel, direction) {
+  const stamp = at && fmtKst(at);
+  const today = stamp && stamp.slice(0, 5) === fmtKst(Date.now()).slice(0, 5);
+  const when = stamp ? (today ? stamp.slice(6) : stamp.slice(0, 5).replace("-", "/")) : "";
+  const caption = when ? `<small class="quote-session">${esc([shortLabel, when].filter(Boolean).join(" "))}</small>` : "";
+  const title = [session, stamp && `마지막 체결 ${stamp} KST`, "네이버 금융에서 열기"].filter(Boolean).join(", ");
+  return { html: `<a class="quote" href="${esc(stock.url)}" target="_blank" rel="noopener" title="${esc(title)}">${fmtPrice(price, stock.cur)}${caption}</a>`,
+    cls: direction ? "flash-" + direction : "" };
+}
+
 let GROUPS = [
   { id: "id", label: "종목" }, { id: "quote", label: "시세" }, { id: "ret", label: "수익률" },
   { id: "fin", label: "실적 (최근 확정 분기, 직전 4개 분기 합계)" }, { id: "val", label: "밸류" },
@@ -136,13 +146,8 @@ let COLUMNS = [
         title="${esc(shortBalance.asOf)} 기준 잔고 금액 보기" aria-label="${esc(stock.name)} 공매도 잔고율 ${balanceLabel(ratio)}, 상세 보기">${balanceLabel(ratio)}</button>` };
     },
   },
-  { key: "price", group: "quote", label: "현재가", sort: (s, d) => d.price, cell: (s, d) => {
-    const session = d.session ? d.session + " 마지막 체결 " + fmtKst(d.at) + " KST, " : d.nxt ? "NXT 프리마켓, " : "";
-    const stamp = d.at && fmtKst(d.at);
-    const when = stamp && (stamp.slice(0, 5) === fmtKst(Date.now()).slice(0, 5) ? stamp.slice(6) : stamp.slice(0, 5).replace("-", "/"));
-    const label = d.session && when ? `<small class="quote-session">${d.session} ${when}</small>` : "";
-    return { html: `<a class="quote" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(session)}네이버 금융에서 열기">${fmtPrice(d.price, s.cur)}${label}</a>`, cls: flash.has(s.id) ? `flash-${flash.get(s.id)}` : "" };
-  } },
+  { key: "price", group: "quote", label: "현재가", sort: (s, d) => d.price,
+    cell: (s, d) => priceCell(s, d.price, d.nxt ? "NXT 프리마켓" : d.session, d.at, d.session, flash.get(s.id)) },
   { key: "chg", group: "quote", label: "등락률", sort: (s, d) => d.chg, cell: (s, d) => {
     const basis = d.ext ? `직전 정규장 종가 ${fmtPrice(s.q.p, s.cur)} 대비` : d.nxt ? "NXT 프리마켓, 전일 종가 대비" : "";
     return { html: basis ? `<span title="${basis}">${fmtPct(d.chg, 2)}</span>` : fmtPct(d.chg, 2), cls: signClass(d.chg) };
@@ -169,6 +174,31 @@ const BASE_COLUMNS = COLUMNS.filter(column => column.group !== "monitor");
 const MONITOR_COLUMNS = COLUMNS.filter(column => column.group === "monitor");
 const BASE_GROUPS = GROUPS.map(g=>({...g}));
 const monitorGroup = { id: "monitor", label: "경보와 수급" };
+
+const foreignQuoteGroups = [
+  { id: "prices", label: "체결가" }, { id: "changes", label: "등락률" }, { id: "quote", label: "거래 지표" },
+];
+const foreignColumns = BASE_COLUMNS.flatMap(column => {
+  if (column.key === "price") return [
+    { ...column, group: "prices", cls: "session-price", label: "정규장", title: "정규장 체결가",
+      cell: (s, d) => priceCell(s, d.price, "정규장", s.q?.at, "", !d.ext && flash.get(s.id)) },
+    { key: "extPrice", group: "prices", cls: "session-price", label: "시간외", title: "미국 프리마켓 또는 애프터마켓 체결가",
+      sort: (s, d) => d.ext?.p ?? null, cell: (s, d) => {
+        if (!d.ext) return { html: '<span class="na" title="표시할 시간외 시세 없음">–</span>' };
+        const pre = d.ext.session === "pre";
+        return priceCell(s, d.ext.p, pre ? "프리마켓" : "애프터마켓", d.ext.at, pre ? "프리" : "애프터", flash.get(s.id));
+      } },
+  ];
+  if (column.key === "chg") return [
+    { ...column, group: "changes", label: "정규장", title: "정규장 등락률, 전 거래일 정규장 종가 대비",
+      cell: (s, d) => ({ html: fmtPct(d.chg, 2), cls: signClass(d.chg) }) },
+    { key: "extChg", group: "changes", label: "시간외", title: "시간외 등락률, 직전 정규장 종가 대비",
+      sort: (s, d) => d.extChg ?? null, cell: (s, d) => d.extChg == null ? { html: '<span class="na">–</span>' }
+        : { html: `<span title="직전 정규장 종가 ${fmtPrice(d.price, s.cur)} 대비">${fmtPct(d.extChg, 2)}</span>`, cls: signClass(d.extChg) } },
+  ];
+  return [column];
+});
+const foreignGroups = BASE_GROUPS.flatMap(group => group.id === "quote" ? foreignQuoteGroups : [group]);
 
 function treasuryColumn(group) {
   const shareCounts = (stock) => treasuryShares?.stocks?.[stock.id];
@@ -207,11 +237,11 @@ function financialColumns() {
   $('#financial-date').textContent = state.view === 'KR' ? `${financeNote} / ${treasuryNote}` : financeNote;
   if(!active){
     COLUMNS=[
-      ...BASE_COLUMNS,
+      ...(state.view === "GL" ? foreignColumns : BASE_COLUMNS),
       ...(state.view==='KR'?[treasuryColumn('val')]:[]),
       ...MONITOR_COLUMNS.filter(column => state.view !== 'GL' || column.key !== 'shortBalance'),
     ];
-    GROUPS=[...BASE_GROUPS, monitorGroup];
+    GROUPS=[...(state.view === "GL" ? foreignGroups : BASE_GROUPS), monitorGroup];
     if(!COLUMNS.some(c=>c.key===state.sort.key&&c.sort))state.sort={key:'cap',dir:'desc'};
     return;
   }
@@ -286,8 +316,10 @@ function renderTable() {
     if (quote?.nxt) return { stock, d: { ...d, price: quote.p, chg: quote.chg, nxt: true } };
     if (stock.kind === "GL" && stock.q) {
       const ext = stock.q.ext;
+      const extChg = ext ? pct(ext.p, stock.q.p) : null;
+      if (state.view === "GL") return { stock, d: { ...d, ext, extChg } };
       const session = ext ? (ext.session === "pre" ? "프리" : "애프터") : "정규";
-      return { stock, d: { ...d, price: ext?.p ?? d.price, chg: ext ? pct(ext.p, stock.q.p) : d.chg,
+      return { stock, d: { ...d, price: ext?.p ?? d.price, chg: ext ? extChg : d.chg,
         session, at: ext?.at ?? stock.q.at, ext } };
     }
     return { stock, d };
@@ -314,7 +346,8 @@ function renderTable() {
     const label = column.key === "shortBalance" && shortBalance?.asOf
       ? `공매도 잔고율<small class="stock-balance-asof">${esc(shortBalance.asOf.slice(5).replace("-", "/"))} 기준</small>`
       : column.label;
-    const inner = column.sort ? `<button type="button" class="sort" data-sort="${column.key}"${title}>${label}</button>` : label;
+    const accessibleName = ["prices", "changes"].includes(column.group) ? ` aria-label="${esc(column.title)} 정렬"` : "";
+    const inner = column.sort ? `<button type="button" class="sort" data-sort="${column.key}"${title}${accessibleName}>${label}</button>` : label;
     return `<th scope="col" class="${classes}"${sorted}>${inner}</th>`;
   }).join("");
   const body = rows.map(({ stock, d }) => `<tr>${COLS.map((column) => {
@@ -338,7 +371,7 @@ function renderTable() {
 
 // Overview columns share the available desktop space. The financial timeline scrolls beyond them.
 const stockColumnWidths = {
-  name: 124, score: 40, price: 70, chg: 66, cap: 74, tv: 74, dd: 64,
+  name: 124, score: 40, price: 70, extPrice: 80, chg: 66, extChg: 66, cap: 74, tv: 74, dd: 64,
   revTtm: 64, opTtm: 64, niTtm: 64, psr: 48, per: 48, treasury: 60,
   ym: 48, rev: 62, yoy: 60, opm: 80, spark: 72, marketWarning: 100, shortBalance: 94,
 };
@@ -358,6 +391,7 @@ function fitOverviewColumns() {
   const table = wrap.querySelector(".grid");
   if (!table) return;
   const cols = [...table.querySelectorAll("col")];
+  if (state.view === "GL" && narrow.matches) cols[0].dataset.width = Math.max(108, Math.min(160, wrap.clientWidth - 196));
   const overviewWidth = cols.reduce((sum, col) => sum + (col.hasAttribute("data-timeline") ? 0 : Number(col.dataset.width)), 0);
   const spare = Math.max(0, wrap.clientWidth - overviewWidth);
   const flexible = cols.filter(col => col.hasAttribute("data-expand")).length;
