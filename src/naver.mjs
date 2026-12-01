@@ -2,6 +2,8 @@
 // 구조는 홍대현 Universe의 src/providers/naver.mjs를 따르되, 일괄 시세와 해외 종목, 분기 재무를 더했다.
 import { normalizeQuote, round, toNum } from "../public/lib/calc.js";
 
+import { latestUsExtended } from "../public/lib/us-session.js";
+
 const HEADERS = {
   accept: "application/json, text/plain, */*",
   referer: "https://m.stock.naver.com/",
@@ -57,7 +59,13 @@ export async function fetchRealtime(kind, codes, options = {}) {
       const quote = normalizeQuote(kind, row);
       if (!code || !quote) continue;
       if (kind !== "KR") {
-        output[code] = quote;
+        const info = row.overMarketPriceInfo;
+        const session = { PRE_MARKET: "pre", AFTER_MARKET: "post", POST_MARKET: "post" }[info?.tradingSessionType];
+        const ext = row.stockExchangeType?.nationType === "USA" && session && latestUsExtended(quote, [{
+          p: toNum(info.overPriceRaw ?? info.overPrice), at: info.localTradedAt,
+          session, open: info.overMarketStatus === "OPEN",
+        }]);
+        output[code] = ext ? { ...quote, ext } : quote;
         continue;
       }
       const krx = withPreviousClose(quote, row);

@@ -8,6 +8,8 @@ import { round } from "../public/lib/calc.js";
 import { krxDate } from "../public/lib/sector-index.js";
 import { quoteMarket, selectNxtPremarket } from "../public/lib/quote-status.js";
 
+import { latestUsExtended } from "../public/lib/us-session.js";
+
 // 네이버 기준 시세(base)에 키움 체결(tick)을 덧씌운다. 체결이 더 새로울 때만 쓰고,
 // 등락률은 네이버 값에서 되짚은 전일 종가 대비로 다시 계산한다. 거래대금과 장 상태는 네이버 값을 유지한다.
 export function composeQuote(base, tick) {
@@ -69,7 +71,12 @@ export class LocalLive {
       for (const stock of stocks) {
         const quote = quotes[stock.code];
         if (!quote || !(quote.p > 0) || !Number.isFinite(Date.parse(quote.at))) continue;
+        if (quoteMarket(stock) === "US" && Date.parse(quote.at) < Date.parse(this.base[stock.id]?.at)) continue;
         const { nxtPre, ...base } = quote;
+        if (quoteMarket(stock) === "US") {
+          const ext = latestUsExtended(base, [this.base[stock.id]?.ext, base.ext]);
+          if (ext) base.ext = ext;
+        }
         this.base[stock.id] = base;
         if (nxtPre) this.nxtPre[stock.id] = nxtPre;
         else delete this.nxtPre[stock.id];
@@ -172,6 +179,7 @@ export class LocalLive {
   // 화면이 읽는 live.json. 배포본의 live 브랜치 파일과 같은 모양이다.
   snapshot() {
     const q = {};
+    const usExt = {};
     const marketSuccessAt = { ...this.marketSuccessAt };
     const now = Date.now();
     const preIds = [];
@@ -184,6 +192,7 @@ export class LocalLive {
         if (!marketSuccessAt.KR || Date.parse(quote.at) > Date.parse(marketSuccessAt.KR)) marketSuccessAt.KR = quote.at;
       }
       q[stock.id] = [quote.p, quote.chg, quote.cap, quote.capKrw, quote.tv, quote.at, quote.st, quote.src || "naver"];
+      if (quote.ext) usExt[stock.id] = quote.ext;
       if (quote.st !== "OPEN" && this.nxtPre[stock.id]) preIds.push(stock.id);
     }
     const nxtPre = selectNxtPremarket(this.nxtPre, preIds, now);
@@ -195,7 +204,7 @@ export class LocalLive {
       source: this.feedActive() && fromKiwoom > 0 ? `국내 키움 실시간, 해외 네이버 ${seconds}초` : `네이버 금융 ${seconds}초 갱신`,
       feed: { ...this.feed, active: this.feedActive(), stocks: fromKiwoom },
       naver: this.naver,
-      q, idx: this.idx,
+      q, idx: this.idx, usExt,
       ...(nxtPre ? { nxtPre } : {}),
     };
   }

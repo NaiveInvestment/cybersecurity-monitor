@@ -9,6 +9,8 @@ import { selectNxtPremarket } from "../public/lib/quote-status.js";
 import { activeSessions, minutesToNextSession } from "../src/sessions.mjs";
 import { configureBot, pushOrphan } from "../src/git-orphan.mjs";
 
+import { latestUsExtended } from "../public/lib/us-session.js";
+
 const TICK_MS = 60000;
 const FRESH_MS = 150000;                   // 원격이 이보다 새로우면 다른 폴러가 살아 있다고 본다
 const MAX_AGE_MS = 5.5 * 3600 * 1000;      // 러너 6시간 한도 전에 스스로 끝내 다음 크론이 이어받게 한다
@@ -27,7 +29,7 @@ const krCodes = groups.kr.map((stock) => stock.code);
 const krSet = new Set(krCodes);
 const comparisonCodes = comparisonSectorCodes().filter((code) => !krSet.has(code));
 const publicCodes = [...krCodes, ...comparisonCodes];
-const state = { q: {}, idx: {}, sector: null };
+const state = { q: {}, idx: {}, usExt: {}, sector: null };
 let premarket = {};
 
 async function remoteState() {
@@ -45,7 +47,14 @@ async function remoteState() {
 function absorb(stocks, quotes) {
   for (const stock of stocks) {
     const quote = quotes[stock.code];
-    if (quote) state.q[stock.id] = [quote.p, quote.chg, quote.cap, quote.capKrw, quote.tv, quote.at, quote.st];
+    if (!quote) continue;
+    if (stock.kind === "GL" && stock.market !== "TSE") {
+      if (!Number.isFinite(Date.parse(quote.at)) || Date.parse(quote.at) < Date.parse(state.q[stock.id]?.[5])) continue;
+      const ext = latestUsExtended(quote, [state.usExt[stock.id], quote.ext]);
+      if (ext) state.usExt[stock.id] = ext;
+      else delete state.usExt[stock.id];
+    }
+    state.q[stock.id] = [quote.p, quote.chg, quote.cap, quote.capKrw, quote.tv, quote.at, quote.st];
   }
 }
 
@@ -101,6 +110,7 @@ async function main() {
       const remote = await remoteState();
       if (remote?.asOf && Date.now() - Date.parse(remote.asOf) < FRESH_MS) { await sleep(60000); continue; }
       if (remote?.q) Object.assign(state.q, remote.q);       // 닫힌 시장의 마지막 값은 이어받는다
+      if (remote?.usExt) Object.assign(state.usExt, remote.usExt);
       if (remote?.idx) Object.assign(state.idx, remote.idx);
       if (remote?.sector) state.sector = publicSectorSnapshot(remote.sector, publicCodes);
       active = true;

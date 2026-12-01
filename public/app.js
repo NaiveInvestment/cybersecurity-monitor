@@ -9,6 +9,8 @@ import { esc, fmtEok, fmtLocalMillion, fmtPrice, fmtPct, signClass, fmtKst, load
 import { startMarketActivity, updateMarketActivity } from "./market-activity.js";
 import { bindMarketWarnings, compactMarketWarning, marketWarningBadge, showMarketWarnings, updateMarketWarningPrices } from "./lib/market-warnings.js";
 
+import { latestUsExtended, isUsExtendedOpen } from "./lib/us-session.js";
+
 const state = { view: "KR", cur: "krw", query: "", segs: new Set(), sort: { key: "cap", dir: "desc" }, livePayload: null, liveRev: null, liveSource: null };
 // 방금 값이 바뀐 종목. 현재가 칸을 한 번 반짝이게 한다.
 const flash = new Map();
@@ -134,8 +136,17 @@ let COLUMNS = [
         title="${esc(shortBalance.asOf)} 기준 잔고 금액 보기" aria-label="${esc(stock.name)} 공매도 잔고율 ${balanceLabel(ratio)}, 상세 보기">${balanceLabel(ratio)}</button>` };
     },
   },
-  { key: "price", group: "quote", label: "현재가", sort: (s, d) => d.price, cell: (s, d) => ({ html: `<a class="quote" href="${esc(s.url)}" target="_blank" rel="noopener" title="${d.nxt ? 'NXT 프리마켓, ' : ''}네이버 금융에서 열기">${fmtPrice(d.price, s.cur)}</a>`, cls: flash.has(s.id) ? `flash-${flash.get(s.id)}` : "" }) },
-  { key: "chg", group: "quote", label: "등락률", sort: (s, d) => d.chg, cell: (s, d) => ({ html: d.nxt ? `<span title="NXT 프리마켓, 전일 종가 대비">${fmtPct(d.chg, 2)}</span>` : fmtPct(d.chg, 2), cls: signClass(d.chg) }) },
+  { key: "price", group: "quote", label: "현재가", sort: (s, d) => d.price, cell: (s, d) => {
+    const session = d.session ? d.session + " 마지막 체결 " + fmtKst(d.at) + " KST, " : d.nxt ? "NXT 프리마켓, " : "";
+    const stamp = d.at && fmtKst(d.at);
+    const when = stamp && (stamp.slice(0, 5) === fmtKst(Date.now()).slice(0, 5) ? stamp.slice(6) : stamp.slice(0, 5).replace("-", "/"));
+    const label = d.session && when ? `<small class="quote-session">${d.session} ${when}</small>` : "";
+    return { html: `<a class="quote" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(session)}네이버 금융에서 열기">${fmtPrice(d.price, s.cur)}${label}</a>`, cls: flash.has(s.id) ? `flash-${flash.get(s.id)}` : "" };
+  } },
+  { key: "chg", group: "quote", label: "등락률", sort: (s, d) => d.chg, cell: (s, d) => {
+    const basis = d.ext ? `직전 정규장 종가 ${fmtPrice(s.q.p, s.cur)} 대비` : d.nxt ? "NXT 프리마켓, 전일 종가 대비" : "";
+    return { html: basis ? `<span title="${basis}">${fmtPct(d.chg, 2)}</span>` : fmtPct(d.chg, 2), cls: signClass(d.chg) };
+  } },
   { key: "cap", group: "quote", label: "시가총액", sort: (s, d) => d.cap, cell: (s, d) => ({ html: money(s, d, "cap") }) },
   { key: "tv", group: "quote", label: "거래대금", title: "국내 기준: KRX + NXT 당일 누적", sort: (s, d) => d.tv, cell: (s, d) => ({ html: fmtEok(d.tv) }) },
   { key: "w1", group: "ret", label: "1W", sort: (s, d) => d.w1, cell: (s, d) => periodReturnCell(d.w1) },
@@ -273,6 +284,12 @@ function renderTable() {
     const d = derive(stock);
     const quote = displayedStockQuote(stock, nxtPre);
     if (quote?.nxt) return { stock, d: { ...d, price: quote.p, chg: quote.chg, nxt: true } };
+    if (stock.kind === "GL" && stock.q) {
+      const ext = stock.q.ext;
+      const session = ext ? (ext.session === "pre" ? "프리" : "애프터") : "정규";
+      return { stock, d: { ...d, price: ext?.p ?? d.price, chg: ext ? pct(ext.p, stock.q.p) : d.chg,
+        session, at: ext?.at ?? stock.q.at, ext } };
+    }
     return { stock, d };
   }).sort(compare);
   $("#count").textContent = `${rows.length}종목`;
@@ -401,11 +418,20 @@ function renderStatus() {
   const nxtPre = isNxtPremarket(now) ? payload?.nxtPre : null;
   const preStocks = scope.filter(stock => nxtPre?.[stock.id])
     .map(stock => ({ ...stock, q: { at: nxtPre[stock.id].at, st: "OPEN" } }));
+  let activeUsSession = "";
+  const scopedQuotes = scope.map(stock => {
+    const ext = stock.q?.ext;
+    if (!ext) return stock;
+    const open = isUsExtendedOpen(ext, now);
+    if (open) activeUsSession = ext.session === "pre" ? "미국 프리마켓" : "미국 애프터마켓";
+    return { ...stock, q: { at: ext.at, st: open || stock.q.st === "OPEN" ? "OPEN" : "CLOSE" } };
+  });
   const { label, tone, time } = preStocks.length
     ? quoteStatus(preStocks, { marketSuccessAt: payload.marketSuccessAt, asOf: payload.asOf }, now)
-    : quoteStatus(scope, payload, now);
+    : quoteStatus(scopedQuotes, payload, now);
   const badge = $("#status-badge");
-  badge.textContent = preStocks.length ? (tone === "live" ? "NXT 프리마켓" : `NXT ${label}`) : label;
+  badge.textContent = preStocks.length ? (tone === "live" ? "NXT 프리마켓" : `NXT ${label}`) : activeUsSession
+    ? (tone === "live" ? activeUsSession : activeUsSession + " / " + label) : label;
   badge.dataset.state = tone;
   badge.hidden = false;
   $("#status-text").textContent = `시세 ${fmtKst(time)} KST, ${state.liveSource || "네이버 금융"}`;
@@ -478,10 +504,14 @@ function applyLive(live, force = false) {
     const row = live.q[stock.id];
     if (!row) continue;
     const [p, chg, cap, capKrw, tv, at, st, localSource] = row;
-    if (!force && stock.q?.at && Date.parse(at) < Date.parse(stock.q.at)) continue;
-    if (stock.q?.p != null && p !== stock.q.p) flash.set(stock.id, p > stock.q.p ? "up" : "down");
+    const usListed = stock.kind === "GL" && stock.market !== "TSE";
+    if ((!force || usListed) && stock.q?.at && Date.parse(at) < Date.parse(stock.q.at)) continue;
+    const ext = usListed && latestUsExtended({ p, at, st }, [stock.q?.ext, live.usExt?.[stock.id]]);
+    const previousPrice = stock.q?.ext?.p ?? stock.q?.p;
+    const displayedPrice = ext?.p ?? p;
+    if (previousPrice != null && displayedPrice !== previousPrice) flash.set(stock.id, displayedPrice > previousPrice ? "up" : "down");
     const src = live.quoteSources?.[stock.id] || localSource || (!live.source ? "naver" : null);
-    stock.q = { p, chg, cap, capKrw, tv, at, st, src };
+    stock.q = { p, chg, cap, capKrw, tv, at, st, src, ...(ext ? { ext } : {}) };
   }
   for (const [id, quote] of Object.entries(live.idx || {})) {
     const index = snapshot.indices[id];
@@ -505,7 +535,10 @@ function refreshStatus() {
 }
 
 function restoreCloudQuotes(cloud) {
-  for (const stock of snapshot.stocks) stock.q = structuredClone(baseQuotes[stock.id]);
+  for (const stock of snapshot.stocks) {
+    if (stock.kind === "GL" && stock.market !== "TSE" && stock.q?.at) continue;
+    stock.q = structuredClone(baseQuotes[stock.id]);
+  }
   state.liveRev = null;
   state.livePayload = null;
   state.liveSource = null;
