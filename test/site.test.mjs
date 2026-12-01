@@ -22,14 +22,14 @@ test("sessions: NXT 프리마켓과 애프터마켓, 아시아와 미국 정규�
   assert.deepEqual(activeSessions(kst("2026-11-11T20:05:00")), { kr: false, asia: false, us: true });
   assert.deepEqual(activeSessions(kst("2026-11-11T23:40:00")), { kr: false, asia: false, us: true });
   assert.deepEqual(activeSessions(kst("2026-11-14T05:00:00")), { kr: false, asia: false, us: true });
-  assert.deepEqual(activeSessions(kst("2026-11-14T10:05:00")), { kr: false, asia: false, us: false });
+  assert.deepEqual(activeSessions(kst("2026-11-14T10:40:00")), { kr: false, asia: false, us: false });
   assert.deepEqual(activeSessions(kst("2026-11-16T05:00:00")), { kr: false, asia: false, us: false });
 });
 
 test("sessions: 다음 구간까지 남은 분", () => {
   assert.equal(minutesToNextSession(kst("2026-11-11T10:00:00")), 0);
   assert.equal(minutesToNextSession(kst("2026-11-11T07:45:00")), 0);
-  assert.ok(minutesToNextSession(kst("2026-11-14T10:05:00")) > 45);
+  assert.ok(minutesToNextSession(kst("2026-11-14T10:40:00")) > 45);
 });
 
 test("cards: 필수 필드, 분야와 종목 참조", () => {

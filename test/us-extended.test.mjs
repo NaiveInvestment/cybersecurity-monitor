@@ -53,7 +53,7 @@ test("US listing exchange, regular quote and shared local/public extended packet
 test("cloud polling covers extended hours on both sides of DST and Friday evening", () => {
   for (const offset of ["2026-01-09T", "2026-07-10T"]) {
     const zone = offset.includes("-01-") ? "-05:00" : "-04:00";
-    for (const [time, expected] of [["03:59",false],["04:00",true],["09:30",true],["19:59",true],["20:05",false]])
+    for (const [time, expected] of [["03:59",false],["04:00",true],["09:30",true],["19:59",true],["20:31",true],["20:40",false]])
       assert.equal(activeSessions(new Date(offset + time + ":00" + zone)).us, expected);
   }
   assert.equal(activeSessions(new Date("2026-01-10T05:00:00-05:00")).us, false);

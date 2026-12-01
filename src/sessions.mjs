@@ -18,8 +18,9 @@ export function activeSessions(date = new Date()) {
   const weekday = day >= 1 && day <= 5;
   const kr = weekday && minutes >= WINDOWS.kr.start && minutes < WINDOWS.kr.end;
   const asia = weekday && minutes >= WINDOWS.asia.start && minutes < WINDOWS.asia.end;
+  // The provider sends the US final close at 20:31 ET. Keep polling after the last trading session.
   const et = easternClock(date);
-  return { kr, asia, us: et.weekday && et.minute >= 4 * 60 && et.minute < 20 * 60 + 5 };
+  return { kr, asia, us: et.weekday && et.minute >= 4 * 60 && et.minute < 20 * 60 + 40 };
 }
 
 // 다음 구간 시작까지 남은 분. 이미 구간 안이면 0.
