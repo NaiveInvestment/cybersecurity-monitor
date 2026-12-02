@@ -72,20 +72,25 @@ function showPoint(index) {
   }
   panel.querySelector("[data-activity-latest]").hidden = !pinnedDate;
   panel.querySelector('[data-metric="cap"] figcaption small').textContent = point.live ? "잠정, 조원" : "추정, 조원";
+  const partial = point.live && point.turnoverCount < point.listed;
+  panel.querySelector('[data-metric="turnover"] figcaption small').textContent =
+    partial ? `${point.turnoverCount}/${point.listed}종목 집계, 억원` : "억원";
+  if (point.live && point.turnover == null) panel.querySelector('[data-activity-value="turnover"]').textContent = "수신 대기";
   panel.querySelector(".activity-composition-link").href = `market-composition.html?period=3Y&date=${point.date}`;
 }
 
 function showCurrent() {
   const line = panel?.querySelector("[data-activity-live]");
   if (!line) return;
-  line.textContent = current?.date > data.bars.at(-1).date
+  line.textContent = current?.date > data.bars.at(-1).date && current.cap != null
     ? `오늘 시총 ${fmt(current.cap)}, ${fmtKst(current.time, false)} KST` : "";
 }
 
 export function updateMarketActivity(stocks) {
   if (!panel) return;
   const next = currentMarketActivity(stocks);
-  const changed = next?.date !== current?.date || next?.cap !== current?.cap || next?.turnover !== current?.turnover;
+  const changed = next?.date !== current?.date || next?.cap !== current?.cap || next?.turnover !== current?.turnover
+    || next?.turnoverCount !== current?.turnoverCount;
   current = next;
   if (changed) draw();
   else showCurrent();
@@ -165,7 +170,7 @@ export function startMarketActivity(url) {
       <div class="activity-meta"><span data-activity-date></span><button type="button" data-activity-latest hidden>최신일로</button><span data-activity-live></span></div>
       <div class="activity-figures"></div>
       <div class="activity-actions"><details class="activity-method"><summary>자료와 계산 기준</summary>
-      <p>과거 시총은 현재 시총과 현재가로 역산한 주식수에 키움 KRX 수정 종가를 곱한 추정치입니다. 과거 거래대금은 키움 KRX와 NXT의 통합 실측치입니다. 오늘은 위 카드와 같은 시세의 시총과 네이버 통합 누적 거래대금을 잠정값으로 표시합니다. 거래대금이 빠진 날은 합계를 비웁니다.</p></details>
+      <p>과거 시총은 현재 시총과 현재가로 역산한 주식수에 키움 KRX 수정 종가를 곱한 추정치입니다. 마감일 거래대금은 키움 KRX와 NXT 통합 일봉의 합계입니다. 장중에는 네이버 당일 누적 거래대금을 합산하며, 일부 종목만 수신하면 금액 옆에 집계 종목 수를 표시합니다.</p></details>
       <a class="activity-composition-link" href="market-composition.html?period=3Y">3년 시총 구성 보기 <span aria-hidden="true">→</span></a></div>`;
     panel.hidden = false;
     draw();

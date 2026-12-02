@@ -11,13 +11,20 @@ test("당일 합산 시총과 거래대금은 같은 한국 날짜의 국내 시
     { kind: "GL", code: "C", q: { cap: 2000, tv: 800, at: "2026-11-25T03:35:00Z" } },
   ];
   assert.deepEqual(currentMarketActivity(stocks, now), {
-    date: "2026-11-25", cap: 120, turnover: 3, listed: 2, live: true,
+    date: "2026-11-25", cap: 120, turnover: 3, turnoverCount: 2, listed: 2, live: true,
     constituents: { A: 100, B: 20 }, time: "2026-11-24T23:30:00.000Z",
   });
   stocks[1].q.tv = null;
   assert.equal(currentMarketActivity(stocks, now).cap, 120);
-  assert.equal(currentMarketActivity(stocks, now).turnover, null);
+  assert.equal(currentMarketActivity(stocks, now).turnover, 3);
+  assert.equal(currentMarketActivity(stocks, now).turnoverCount, 1);
   stocks[1].q.at = "2026-11-24T06:30:00Z";
+  assert.equal(currentMarketActivity(stocks, now).cap, null);
+  stocks[1].q.tv = 999;
+  assert.equal(currentMarketActivity(stocks, now).turnover, 3);
+  stocks[0].q.tv = 0;
+  assert.equal(currentMarketActivity(stocks, now).turnover, 0);
+  stocks[0].q.tv = null;
   assert.equal(currentMarketActivity(stocks, now), null);
 });
 

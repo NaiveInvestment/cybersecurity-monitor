@@ -511,7 +511,7 @@ async function main() {
 
   function draw() {
     const last = history.bars.at(-1);
-    const points = current?.date > last.date ? [...history.bars, current] : history.bars;
+    const points = current?.constituents && current.date > last.date ? [...history.bars, current] : history.bars;
     const end = points.at(-1).date;
     const start = shiftMarketMonths(end, -36);
     const visible = points.filter(point => point.date >= start);
