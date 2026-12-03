@@ -4,13 +4,23 @@ import { fetchRealtime } from "../src/naver.mjs";
 import { activeSessions } from "../src/sessions.mjs";
 import { LocalLive } from "../src/live-local.mjs";
 import { publicQuotes } from "../src/public-relay.mjs";
-import { latestUsExtended, isUsExtendedOpen } from "../public/lib/us-session.js";
+import { acceptUsQuote, latestUsExtended, isUsExtendedOpen } from "../public/lib/us-session.js";
 import { pct } from "../public/lib/calc.js";
 
 const regular = { p: 100, at: "2026-01-07T16:00:00-05:00", st: "CLOSE" };
 const post = { p: 97, at: "2026-01-07T19:20:00-05:00", session: "post", open: true };
 const pre = { p: 103, at: "2026-01-08T04:10:00-05:00", session: "pre", open: true };
 const clock = Date.parse(pre.at);
+
+test("a preopen status tick cannot eclipse a confirmed premarket fill or its official close", () => {
+  const placeholder = { st: "PREOPEN", at: "2026-01-08T03:59:55-05:00" };
+  const confirmed = { ...regular, st: "CLOSE", ext: pre };
+  assert.equal(acceptUsQuote(undefined, placeholder), true);
+  assert.equal(acceptUsQuote(placeholder, confirmed), true);
+  assert.equal(acceptUsQuote(confirmed, placeholder), false);
+  assert.equal(acceptUsQuote({ st: "OPEN", at: "2026-01-08T09:30:01-05:00" }, confirmed), false);
+  assert.equal(acceptUsQuote(placeholder, { ...confirmed, ext: post }), false);
+});
 
 test("extended fills reference the latest regular close and survive a feed handoff", () => {
   assert.deepEqual(latestUsExtended(regular, [pre, post], clock), pre);

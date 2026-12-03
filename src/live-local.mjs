@@ -8,7 +8,7 @@ import { round } from "../public/lib/calc.js";
 import { krxDate } from "../public/lib/sector-index.js";
 import { quoteMarket, selectNxtPremarket } from "../public/lib/quote-status.js";
 
-import { latestUsExtended } from "../public/lib/us-session.js";
+import { acceptUsQuote, latestUsExtended } from "../public/lib/us-session.js";
 
 // 네이버 기준 시세(base)에 키움 체결(tick)을 덧씌운다. 체결이 더 새로울 때만 쓰고,
 // 등락률은 네이버 값에서 되짚은 전일 종가 대비로 다시 계산한다. 거래대금과 장 상태는 네이버 값을 유지한다.
@@ -71,7 +71,7 @@ export class LocalLive {
       for (const stock of stocks) {
         const quote = quotes[stock.code];
         if (!quote || !(quote.p > 0) || !Number.isFinite(Date.parse(quote.at))) continue;
-        if (quoteMarket(stock) === "US" && Date.parse(quote.at) < Date.parse(this.base[stock.id]?.at)) continue;
+        if (quoteMarket(stock) === "US" && !acceptUsQuote(this.base[stock.id], quote)) continue;
         const { nxtPre, ...base } = quote;
         if (quoteMarket(stock) === "US") {
           const ext = latestUsExtended(base, [this.base[stock.id]?.ext, base.ext]);

@@ -9,7 +9,7 @@ import { esc, fmtEok, fmtLocalMillion, fmtPrice, fmtPct, signClass, fmtKst, load
 import { startMarketActivity, updateMarketActivity } from "./market-activity.js";
 import { bindMarketWarnings, compactMarketWarning, marketWarningBadge, showMarketWarnings, updateMarketWarningPrices } from "./lib/market-warnings.js";
 
-import { latestUsExtended, isUsExtendedOpen } from "./lib/us-session.js";
+import { acceptUsQuote, latestUsExtended, isUsExtendedOpen } from "./lib/us-session.js";
 
 const state = { view: "KR", cur: "krw", query: "", segs: new Set(), sort: { key: "cap", dir: "desc" }, livePayload: null, liveRev: null, liveSource: null };
 // 방금 값이 바뀐 종목. 현재가 칸을 한 번 반짝이게 한다.
@@ -516,7 +516,8 @@ function applyLive(live, force = false) {
     if (!row) continue;
     const [p, chg, cap, capKrw, tv, at, st, localSource] = row;
     const usListed = stock.kind === "GL" && stock.market !== "TSE";
-    if ((!force || usListed) && stock.q?.at && Date.parse(at) < Date.parse(stock.q.at)) continue;
+    if (usListed && !acceptUsQuote(stock.q, { at, st, ext: live.usExt?.[stock.id] })) continue;
+    if (!usListed && !force && stock.q?.at && Date.parse(at) < Date.parse(stock.q.at)) continue;
     const ext = usListed && latestUsExtended({ p, at, st }, [stock.q?.ext, live.usExt?.[stock.id]]);
     const previousPrice = stock.q?.ext?.p ?? stock.q?.p;
     const displayedPrice = ext?.p ?? p;

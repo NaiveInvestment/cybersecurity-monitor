@@ -9,7 +9,7 @@ import { selectNxtPremarket } from "../public/lib/quote-status.js";
 import { activeSessions, minutesToNextSession } from "../src/sessions.mjs";
 import { configureBot, pushOrphan } from "../src/git-orphan.mjs";
 
-import { latestUsExtended } from "../public/lib/us-session.js";
+import { acceptUsQuote, latestUsExtended } from "../public/lib/us-session.js";
 
 const TICK_MS = 60000;
 const FRESH_MS = 150000;                   // 원격이 이보다 새로우면 다른 폴러가 살아 있다고 본다
@@ -49,7 +49,8 @@ function absorb(stocks, quotes) {
     const quote = quotes[stock.code];
     if (!quote) continue;
     if (stock.kind === "GL" && stock.market !== "TSE") {
-      if (!Number.isFinite(Date.parse(quote.at)) || Date.parse(quote.at) < Date.parse(state.q[stock.id]?.[5])) continue;
+      const prior = state.q[stock.id];
+      if (!acceptUsQuote({ at: prior?.[5], st: prior?.[6] }, quote)) continue;
       const ext = latestUsExtended(quote, [state.usExt[stock.id], quote.ext]);
       if (ext) state.usExt[stock.id] = ext;
       else delete state.usExt[stock.id];

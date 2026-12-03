@@ -9,6 +9,19 @@ export function easternClock(time) {
     minute: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+// PREOPEN timestamps describe a provider status update, not a regular-session trade.
+export function acceptUsQuote(previous, incoming) {
+  const at = Date.parse(incoming.at);
+  if (!Number.isFinite(at)) return false;
+  const priorAt = Date.parse(previous?.at);
+  if (!Number.isFinite(priorAt)) return true;
+  if (incoming.st === "PREOPEN" && previous.st !== "PREOPEN") return false;
+  if (at >= priorAt) return true;
+  // A current premarket fill confirms that the older official close is its price basis.
+  return previous.st === "PREOPEN" && incoming.st === "CLOSE" &&
+    incoming.ext?.session === "pre" && Date.parse(incoming.ext.at) >= priorAt;
+}
+
 // Keep the latest actual fill across session and feed changes, with the regular close as its reference.
 export function latestUsExtended(regular, candidates, now = Date.now()) {
   if (!regular || !(regular.p > 0)) return null;
