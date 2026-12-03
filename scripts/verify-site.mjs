@@ -52,7 +52,7 @@ if (!failures.length) {
   }
   const kr = snapshot.stocks.filter((stock) => stock.kind === "KR");
   const gl = snapshot.stocks.filter((stock) => stock.kind === "GL");
-  check(kr.length === 35, `국내 종목 수 ${kr.length}, 기대 35`);
+  check(kr.length === 36, `국내 종목 수 ${kr.length}, 기대 36`);
   check(gl.length >= 30, `해외 종목 수 ${gl.length}, 기대 30 이상`);
   const fill = (rows, test) => rows.filter(test).length / rows.length;
   check(fill(snapshot.stocks, (stock) => stock.q?.p > 0 && stock.q?.capKrw > 0) >= 0.95, "시세와 시가총액 채움률 95% 미만");

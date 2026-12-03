@@ -8,7 +8,7 @@ import {publicQuotes,createQuoteRelay} from '../src/public-relay.mjs';
 import {freshRelay,relayUrl} from '../public/lib/relay.js';
 const financials=JSON.parse(readFileSync(new URL('../data/financials.json',import.meta.url)));
 test('financials: code coverage, workbook values, missing estimates and live valuation',()=>{
- assert.equal(financials.stocks.length,35);assert.equal(new Set(financials.stocks.map(s=>s.code)).size,35);
+ assert.equal(financials.stocks.length,36);assert.equal(new Set(financials.stocks.map(s=>s.code)).size,36);
  const g=financials.stocks.find(s=>s.code==='263860');
  assert.equal(financialRow(g,'2026','threeMonth').revenue,574);
  assert.equal(financialRow(g,'2026','oneMonth').operatingIncome,110);

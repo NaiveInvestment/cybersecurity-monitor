@@ -636,6 +636,14 @@
     }
   },
   "hardware": {
+    "115500": {
+      "product": "암호칩과 양자암호 통신 장비",
+      "connection": "양자암호 통신 장비와 보안칩을 공급합니다.",
+      "evidence": {
+        "label": "케이씨에스 제품 및 사업",
+        "url": "https://kcins.co.kr/company/history"
+      }
+    },
     "203650": {
       "product": "Magic QCrypto 양자내성암호 모듈",
       "connection": "장비에 넣는 암호 소프트웨어로, 고객사의 양자내성암호 전환에서 모듈 교체가 잡힐 때 연결된다.",

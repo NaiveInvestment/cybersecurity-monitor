@@ -1719,6 +1719,47 @@
           "scope": "parent"
         }
       }
+    },
+    {
+      "id": "115500",
+      "name": "케이씨에스",
+      "role": "hardware",
+      "other": [],
+      "product": "암호칩과 양자암호 통신 장비",
+      "issues": {},
+      "note": "양자암호 통신 장비와 보안칩을 공급합니다.",
+      "source": "https://kcins.co.kr/company/history",
+      "finance": {
+        "name": "케이씨에스",
+        "basis": "OFS",
+        "quarterReceipt": "20261116000558",
+        "annualReceipt": "20260318001267",
+        "rev": {
+          "quarter": 5232794271,
+          "currentYtd": 16319402298,
+          "priorYtd": 13002202019,
+          "priorYear": 24863482484,
+          "account": "매출액",
+          "annualAccount": "매출액"
+        },
+        "op": {
+          "quarter": 567123728,
+          "currentYtd": 1069470020,
+          "priorYtd": 1197012243,
+          "priorYear": 2063210418,
+          "account": "영업이익",
+          "annualAccount": "영업이익"
+        },
+        "ni": {
+          "quarter": 231098414,
+          "currentYtd": 986759770,
+          "priorYtd": 1407933688,
+          "priorYear": 2527450060,
+          "account": "당기순이익(손실)",
+          "annualAccount": "당기순이익(손실)",
+          "scope": "total"
+        }
+      }
     }
   ]
 }
