@@ -11,6 +11,8 @@ import { bindMarketWarnings, compactMarketWarning, marketWarningBadge, showMarke
 
 import { acceptUsQuote, latestUsExtended, isUsExtendedOpen } from "./lib/us-session.js";
 
+const quantumPage = document.body.dataset.universe === "quantum";
+const snapshotFile = quantumPage ? "data/quantum-snapshot.json" : "data/snapshot.json";
 const state = { view: "KR", cur: "krw", query: "", segs: new Set(), sort: { key: "cap", dir: "desc" }, livePayload: null, liveRev: null, liveSource: null };
 // 방금 값이 바뀐 종목. 현재가 칸을 한 번 반짝이게 한다.
 const flash = new Map();
@@ -122,7 +124,9 @@ let GROUPS = [
 
 let COLUMNS = [
   { key: "name", group: "id", label: "종목", cls: "name", sort: (s) => s.name,
-    cell: (s) => ({ html: `<span class="stock" title="${esc(s.name)}, ${esc(s.market)}, ${esc(s.desc)}">${esc(s.name)}</span>${s.kind === "GL" ? `<span class="code">${esc(s.id)}</span>` : ""}` }) },
+    cell: (s) => quantumPage && s.evidence
+      ? { html: `<a class="stock" href="${esc(s.evidence)}" target="_blank" rel="noopener" title="${esc(s.desc)}" aria-label="${esc(s.name)}, ${esc(s.desc)}, 근거 보기">${esc(s.name)}</a>` }
+      : ({ html: `<span class="stock" title="${esc(s.name)}, ${esc(s.market)}, ${esc(s.desc)}">${esc(s.name)}</span>${s.kind === "GL" ? `<span class="code">${esc(s.id)}</span>` : ""}` }) },
   { key: "score", group: "id", label: "점수", cls: "stock-score", sort: s => stockScore(s.id),
     cell: s => ({ html: `<button type="button" class="score-entry" data-edit-score="${esc(s.id)}" aria-label="${esc(s.name)} 점수">${stockScore(s.id) ?? "–"}</button>` }) },
   { key: "marketWarning", group: "monitor", label: "시장경보", cls: "market-warning-cell",
@@ -257,7 +261,7 @@ function visibleStocks(view = state.view) {
 
     if (state.segs.size && !state.segs.has(stock.seg)) return false;
     if (!query) return true;
-    return [stock.name, stock.nameEn, stock.id].some((text) => text && normalizeStockQuery(text).includes(query));
+    return [stock.name, stock.nameEn, stock.id, ...(stock.aliases || [])].some((text) => text && normalizeStockQuery(text).includes(query));
   });
 }
 
@@ -395,6 +399,7 @@ function updateTablePan() {
 }
 
 function renderKpis() {
+  if (quantumPage) return;
   updateMarketActivity(snapshot.stocks);
   const capWeighted = kpiWeight === "cap";
   const blocks = [
@@ -579,17 +584,17 @@ function restoreStockSelection() {
   } else {
     // 뉴스의 관련 종목 링크는 국내외 종목에서 검색한다.
     const query = new URLSearchParams(location.search).get("q");
-    if (query) Object.assign(state, { query, view: "ALL" });
+    if (query) Object.assign(state, { query, view: quantumPage ? "KR" : "ALL" });
   }
   $("#search").value = state.query;
   $("#financial-horizon").value = horizon;
-  press($("#view-switch"), "view", state.view);
+  if (!quantumPage) press($("#view-switch"), "view", state.view);
   press($("#cur-switch"), "cur", state.cur);
 }
 
 function bind() {
   const weights = $("#kpi-weight-switch");
-  weights.addEventListener("click", (event) => {
+  weights?.addEventListener("click", (event) => {
     const weight = event.target.closest("button")?.dataset.weight;
     if (!weight || weight === kpiWeight) return;
     kpiWeight = weight;
@@ -601,7 +606,7 @@ function bind() {
   $('#table-wrap').addEventListener('scroll',()=>{const w=$('#table-wrap'),p=$('#table-pan');if(p.scrollLeft!==w.scrollLeft)p.scrollLeft=w.scrollLeft;});
   window.addEventListener('resize',()=>{fitOverviewColumns();updateTablePan();});
   $('#financial-horizon').addEventListener('change',e=>{horizon=e.target.value;renderTable();});
-  $("#view-switch").addEventListener("click", (event) => {
+  $("#view-switch")?.addEventListener("click", (event) => {
     const view = event.target.closest("button")?.dataset.view;
     if (view) selectView(view);
   });
@@ -654,21 +659,22 @@ function bind() {
 async function main() {
   initTheme();
   try {
-    [snapshot, meta] = await Promise.all([loadJson("data/snapshot.json"), loadJson("data/meta.json")]);
+    [snapshot, meta] = await Promise.all([loadJson(snapshotFile), loadJson("data/meta.json")]);
   } catch (error) {
     $("#status-text").textContent = "데이터를 불러오지 못함";
     $("#table-wrap").innerHTML = `<p class="empty">${esc(error.message)}</p>`;
     return;
   }
   baseQuotes=Object.fromEntries(snapshot.stocks.map(s=>[s.id,structuredClone(s.q)]));
-  const [annual, positions, scores, treasury, warnings, balances, heat] = await Promise.all([
-    loadJson("data/financials.json").catch(() => null),
+  const [annual, positions, scores, treasury, warnings, balances, heat, quantumFilings] = await Promise.all([
+    loadJson(quantumPage ? "data/quantum-financials.json" : "data/financials.json").catch(() => null),
     loadJson("data/positions.json").catch(() => null),
     meta.stockScores ? loadJson(meta.stockScores).catch(() => null) : null,
     loadJson("data/treasury-shares.json").catch(() => null),
     loadJson("data/market-warnings.json").catch(() => null),
     loadJson("data/short-balance.json").catch(() => null),
     meta.live?.repo ? null : loadJson("data/short-heat.json").catch(() => null),
+    quantumPage ? loadJson("data/quantum-filings.json").catch(() => null) : null,
   ]);
   bindScores(snapshot.stocks, scores, renderTable);
   financials = annual;
@@ -679,12 +685,13 @@ async function main() {
   bindMarketWarnings($("#market-warning-dialog"));
   if (positions?.period && Array.isArray(positions.stocks)) {
     filingPeriod = positions.period;
-    filings = new Map(positions.stocks.map((stock) => [stock.id, filingSummary(stock.finance)]));
+    const extra = quantumFilings?.period === filingPeriod ? quantumFilings.stocks : [];
+    filings = new Map([...extra, ...positions.stocks].map((stock) => [stock.id, filingSummary(stock.finance)]));
   }
   restoreStockSelection();
   bind();
   renderAll();
-  startMarketActivity(meta.domesticMarket);
+  if (!quantumPage) startMarketActivity(meta.domesticMarket);
   renderIssueBar();
   startQuoteFeed(meta.live, {
     onQuotes: (payload, feed) => applyLive(payload, feed === "relay" && state.liveSource !== payload.source),

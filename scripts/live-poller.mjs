@@ -2,7 +2,7 @@
 // 크론 지연에 대비해 하루 여러 번 기동되며, 원격 live.json이 신선하면 대기하다가 앞선 폴러가 멈추면 이어받는다.
 // --once: 한 번만 받아 live.json을 쓰고 끝낸다(푸시 없음, 로컬 확인용).
 import { writeFileSync } from "node:fs";
-import { comparisonSectorCodes, loadUniverse } from "../src/universe.mjs";
+import { comparisonSectorCodes, loadTrackedUniverse, loadUniverse } from "../src/universe.mjs";
 import { fetchRealtime, fetchIndexRealtime } from "../src/naver.mjs";
 import { publicSectorSnapshot } from "../src/public-relay.mjs";
 import { selectNxtPremarket } from "../public/lib/quote-status.js";
@@ -19,7 +19,7 @@ const once = process.argv.includes("--once");
 const startedAt = Date.now();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const universe = loadUniverse();
+const universe = loadTrackedUniverse();
 const groups = {
   kr: universe.stocks.filter((stock) => stock.kind === "KR"),
   jp: universe.stocks.filter((stock) => stock.kind === "GL" && stock.country === "JP"),
@@ -28,7 +28,7 @@ const groups = {
 const krCodes = groups.kr.map((stock) => stock.code);
 const krSet = new Set(krCodes);
 const comparisonCodes = comparisonSectorCodes().filter((code) => !krSet.has(code));
-const publicCodes = [...krCodes, ...comparisonCodes];
+const publicCodes = [...new Set([...comparisonSectorCodes(), ...loadUniverse().stocks.filter(stock => stock.kind === "KR").map(stock => stock.code)])];
 const state = { q: {}, idx: {}, usExt: {}, sector: null };
 let premarket = {};
 

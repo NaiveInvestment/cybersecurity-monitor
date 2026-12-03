@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fetchDaily, fetchIndexRealtime, getJson, mapLimit } from "../src/naver.mjs";
 import { addDays, fetchKindWarnings, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
-import { loadUniverse, ROOT } from "../src/universe.mjs";
+import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
 const args = process.argv.slice(2);
 function option(name) {
@@ -18,7 +18,7 @@ const today = marketDay(now);
 const compact = day => day.replaceAll("-", "");
 const range = { start: compact(addDays(today, -400)), end: compact(addDays(today, 1)), attempts: 2 };
 const levels = ["attention", "warning", "danger"];
-const stocks = loadUniverse().stocks.filter(stock => stock.kind === "KR");
+const stocks = loadTrackedUniverse().stocks.filter(stock => stock.kind === "KR");
 
 function save(path, data) {
   mkdirSync(dirname(path), { recursive: true });

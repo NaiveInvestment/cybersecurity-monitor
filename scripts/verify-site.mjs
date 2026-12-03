@@ -50,6 +50,13 @@ if (!failures.length) {
       check(Object.entries(scores).every(([id, value]) => ids.has(id) && Number.isFinite(value)), "공개 종목 점수 형식 오류");
     }
   }
+  const quantum = JSON.parse(read("data/quantum-snapshot.json"));
+  const ids = new Set(quantum.stocks.map(stock => stock.id));
+  check(quantum.stocks.length === 59 && ids.size === 59 && ids.has("005930") && ids.has("064400"), "양자보안 구성 오류");
+  check(quantum.stocks.every(stock => stock.kind === "KR" && stock.name && /^https?:/.test(stock.evidence)), "양자보안 근거 누락");
+  check(quantum.stocks.filter(stock => stock.q?.p > 0).length >= Math.ceil(ids.size * 0.95), "양자보안 시세 부족");
+  check(!snapshot.stocks.some(stock => stock.id === "005930"), "기존 종목표에 삼성전자 포함");
+  check(read("quantum.html").includes('data-universe="quantum"') && read("index.html").includes('href="quantum.html"'), "양자보안 메뉴 오류");
   const kr = snapshot.stocks.filter((stock) => stock.kind === "KR");
   const gl = snapshot.stocks.filter((stock) => stock.kind === "GL");
   check(kr.length === 36, `국내 종목 수 ${kr.length}, 기대 36`);

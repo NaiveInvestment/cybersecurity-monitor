@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join, normalize, extname } from "node:path";
-import { comparisonSectorCodes, loadUniverse, ROOT } from "../src/universe.mjs";
+import { comparisonSectorCodes, loadUniverse, loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 import { LocalLive } from "../src/live-local.mjs";
 import { createQuoteRelay } from "../src/public-relay.mjs";
 
@@ -79,9 +79,9 @@ function rebuildInBackground() {
 let live = null;
 if (liveMode) {
   buildAtStartup();
-  const universe = loadUniverse();
+  const universe = loadTrackedUniverse();
   const sectorCodes = comparisonSectorCodes();
-  const publicCodes = [...new Set([...sectorCodes, ...universe.stocks.filter(s => s.kind === "KR").map(s => s.code)])];
+  const publicCodes = [...new Set([...sectorCodes, ...loadUniverse().stocks.filter(s => s.kind === "KR").map(s => s.code)])];
   live = new LocalLive({ universe, sectorCodes, log });
   live.start();
   createQuoteRelay({

@@ -1,0 +1,499 @@
+[
+  {
+    "id": "456010",
+    "product": "PUF 보안칩과 PQC 결합 보안 SoC",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001619",
+    "name": "아이씨티케이",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "317120",
+    "product": "QRNG 내장 양자보안칩, PQC 칩 개발",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001434",
+    "name": "라닉스",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "356680",
+    "product": "QRNG 칩 장착 방화벽과 퀀텀 VPN",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001052",
+    "name": "엑스게이트",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "054920",
+    "product": "PQC 탑재 VPN과 웹 보안",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000091",
+    "name": "한컴위드",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "232830",
+    "product": "AI 보안과 PQC 중심으로 사업 재편",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000953",
+    "name": "아이티센피엔에스",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "115500",
+    "product": "암호칩과 양자암호 통신 장비",
+    "source": "https://news.sktelecom.com/208405",
+    "name": "케이씨에스",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "203650",
+    "tier": "related",
+    "product": "양자키 관리장비(QKMS)와 PQC, KISA 양자내성암호 시범전환 주관",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000829",
+    "name": "드림시큐리티",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "042510",
+    "tier": "related",
+    "product": "AI 보안과 PQC로 사업 영역 확대",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001256",
+    "name": "라온시큐어",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "158430",
+    "tier": "related",
+    "product": "PQC를 신사업으로 추진",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001552",
+    "name": "아톤",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "056360",
+    "product": "QKD 연동 광전송장비와 PQC 암호화 장비",
+    "source": "https://kind.krx.co.kr/external/2026/03/16/000398/20260316001517/11011.htm",
+    "name": "코위버",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "115440",
+    "product": "양자키분배장치(QKD), 양자암호통신장비(QENC), PQC 기술 개발",
+    "source": "https://kind.krx.co.kr/external/2026/03/23/001990/20260323008309/11011.htm",
+    "name": "우리넷",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "046970",
+    "product": "양자암호통신 수신기용 단일광자 검출소자와 모듈",
+    "source": "https://kind.krx.co.kr/external/2026/03/19/001574/20260319006491/11011.htm",
+    "name": "우리로",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "091440",
+    "product": "양자키분배와 양자내성암호를 결합한 통신망 보안",
+    "source": "https://hanwoolms.com/sub/business04.php",
+    "name": "한울소재과학",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "062970",
+    "product": "양자암호통신용 광간섭계 모듈 개발",
+    "source": "https://kind.krx.co.kr/external/2026/01/09/000328/20260109001038/10001.htm",
+    "name": "한국첨단소재",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "089850",
+    "product": "eSIM용 PQC와 미국 NIST 표준 적용 칩 개발",
+    "source": "https://kind.krx.co.kr/external/dst/irReference/18115/%EC%9C%A0%EB%B9%84%EB%B2%A8%EB%A1%9D%EC%8A%A4%20IR%20Book_2026_NDR%20%EC%9E%90%EB%A3%8C.pdf#page=8",
+    "name": "유비벨록스",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "380540",
+    "product": "자유공간 양자키분배용 단일광자 검출 모듈 공동 연구 참여",
+    "source": "https://kind.krx.co.kr/external/2026/03/19/001574/20260319006491/11011.htm",
+    "tier": "related",
+    "name": "옵티코어",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "069540",
+    "product": "라이트론 사명으로 자유공간 양자키분배용 단일광자 검출 모듈 공동 연구 참여",
+    "source": "https://kind.krx.co.kr/external/2026/03/19/001574/20260319006491/11011.htm",
+    "tier": "related",
+    "name": "빛과전자",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "123010",
+    "product": "스마트폰용 양자난수생성 칩 패키징 양산",
+    "source": "https://kind.krx.co.kr/external/2026/05/13/000544/20260513001218/10401.htm",
+    "name": "MSDI",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "223310",
+    "product": "드론 보안용 양자내성암호 기술 이전",
+    "source": "https://kind.krx.co.kr/external/2026/03/18/001804/20260318008255/11011.htm",
+    "tier": "related",
+    "name": "한국첨단솔루션",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "070300",
+    "product": "양자내성암호를 내장한 유심(PQC UICC)",
+    "source": "https://www.quantumrail.co.kr/business/quantum-security",
+    "name": "퀀텀레일",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "017670",
+    "product": "QKD와 자체 PQC 소프트웨어를 결합한 하이브리드 암호 제품",
+    "source": "https://news.sktelecom.com/207758",
+    "tier": "related",
+    "name": "SK텔레콤",
+    "market": "KOSPI",
+    "seg": "network"
+  },
+  {
+    "id": "030200",
+    "product": "공공 및 기업 고객 대상 양자키분배 전용회선",
+    "source": "https://enterprise.kt.com/pd/P_PD_NE_00_380.do",
+    "tier": "related",
+    "name": "KT",
+    "market": "KOSPI",
+    "seg": "network"
+  },
+  {
+    "id": "032640",
+    "product": "PQC 전용회선과 양자내성암호 VPN 서비스",
+    "source": "https://www.lg.co.kr/media/release/28733",
+    "tier": "related",
+    "name": "LG유플러스",
+    "market": "KOSPI",
+    "seg": "network"
+  },
+  {
+    "id": "005930",
+    "product": "하드웨어로 PQC 연산을 지원하는 S3SSE2A 보안칩",
+    "source": "https://semiconductor.samsung.com/kr/security-solution/mobile-iot-se/part-number/s3sse2a-2/",
+    "tier": "related",
+    "name": "삼성전자",
+    "market": "KOSPI",
+    "seg": "embedded"
+  },
+  {
+    "id": "018260",
+    "product": "양자 공격에 취약한 암호를 탐지하는 S-CAPE와 PQC 알고리즘 개발",
+    "source": "https://www.samsungsds.com/kr/news/pqc-250311.html",
+    "tier": "related",
+    "name": "삼성에스디에스",
+    "market": "KOSPI",
+    "seg": "secops"
+  },
+  {
+    "id": "192250",
+    "product": "PQC 인증서 발급 시스템과 우주 분야 시범 전환",
+    "source": "https://ksign.com/ksign/company/history.php",
+    "name": "케이사인",
+    "market": "KOSDAQ",
+    "seg": "data"
+  },
+  {
+    "id": "331740",
+    "product": "ML-DSA 기반 차량 인증용 공개키 인프라(PKI)",
+    "source": "https://www.autocrypt.co.kr/251208-pqc-pki/",
+    "name": "아우토크립트",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "208350",
+    "product": "메일, 문서, 모바일 보안 제품의 PQC 적용과 전환 사업",
+    "source": "https://www.jiransecurity.com/prcenter/news/270",
+    "name": "지란지교시큐리티",
+    "market": "KOSDAQ",
+    "seg": "data"
+  },
+  {
+    "id": "430690",
+    "product": "PQC와 양자난수를 지원하는 암호화 트래픽 가시화 장비",
+    "source": "https://hanssak.co.kr/solutions/security/ssl.php",
+    "name": "한싹",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "053350",
+    "product": "QKD 연동 기술과 국산 PQC 암호모듈 개발",
+    "source": "https://kind.krx.co.kr/external/2026/05/15/002568/20260515005809/11013.htm",
+    "name": "이니텍",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "053300",
+    "product": "전자 인증에 양자내성암호를 적용하는 연구",
+    "source": "https://kind.krx.co.kr/external/2025/03/07/000768/20250307002028/00591.htm",
+    "tier": "related",
+    "name": "한국정보인증",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "290270",
+    "product": "망연계 제품의 양자내성암호 적용 연구 협약",
+    "source": "https://kind.krx.co.kr/external/dst/irReference/17763/%ED%9C%B4%EB%84%A4%EC%8B%9C%EC%98%A8_IR%20BOOK_%EC%9C%A0%EC%95%88%ED%83%80%EC%A6%9D%EA%B6%8C1124.pdf#page=19",
+    "tier": "related",
+    "name": "휴네시온",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "172670",
+    "product": "양자난수생성기(QRNG) 반도체 검사 기술 개발",
+    "source": "https://kind.krx.co.kr/external/2026/03/23/001049/20260323004766/11011.htm",
+    "tier": "related",
+    "name": "에이엘티",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "368770",
+    "product": "양자암호키 전송용 광모듈 개발 과제 참여(2018~2019년)",
+    "source": "https://kind.krx.co.kr/external/2026/05/11/000287/20260511000694/11013.htm",
+    "tier": "related",
+    "name": "파이버프로",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "230240",
+    "product": "양자암호 송수신부 설계 과제 참여(2015~2019년)",
+    "source": "https://kind.krx.co.kr/external/2020/03/12/001284/20200312002612/00591.htm",
+    "tier": "related",
+    "name": "에치에프알",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "041460",
+    "product": "PQC 기반 지갑 복구용 인증서 발급 기술 특허",
+    "source": "https://k-knowledge.kr/srch/read.jsp?id=296306935",
+    "tier": "related",
+    "name": "한국전자인증",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "050890",
+    "product": "SK텔레콤과 5G 유선망 양자암호 전송장비 공동 개발(2018년 공개)",
+    "source": "https://www.inews24.com/view/1129234",
+    "tier": "related",
+    "name": "쏠리드",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "066570",
+    "product": "커넥티드카 통신에 PQC를 적용하기 위한 공동 연구 협약",
+    "source": "https://www.lg.com/global/business/insights/mobility/news/20221005-solution-lg-mou-cybersecurity/",
+    "tier": "related",
+    "name": "LG전자",
+    "market": "KOSPI",
+    "seg": "embedded"
+  },
+  {
+    "id": "124500",
+    "product": "BTQ와 양자내성암호 인프라 사업 협력 협약",
+    "source": "https://itcenglobal.com/user/bbs/BD_selectBbs.do?q_bbsDocNo=20260701133701388&q_bbsSn=1020",
+    "tier": "related",
+    "name": "아이티센글로벌",
+    "market": "KOSDAQ",
+    "seg": "secops"
+  },
+  {
+    "id": "064400",
+    "product": "정부세종청사 5G 특화망 통합구축 주사업자. 케이씨에스의 양자난수 기반 암호장비를 적용",
+    "source": "https://www.etnews.com/20230428000108",
+    "name": "LG씨엔에스",
+    "market": "KOSPI",
+    "seg": "secops",
+    "aliases": [
+      "LG CNS",
+      "엘지씨엔에스"
+    ],
+    "primarySource": "https://www.lgcns.com/kr/newsroom/press/detail.ko_0797"
+  },
+  {
+    "id": "272210",
+    "product": "KT와 정밀 지향추적 기술을 활용한 항공우주 무선 양자키분배 공동 개발 협약",
+    "source": "https://www.hanwhasystems.com/m/kr/prcenter/newsView.do?bbidx=489",
+    "name": "한화시스템",
+    "market": "KOSPI",
+    "seg": "network"
+  },
+  {
+    "id": "079550",
+    "product": "엑스게이트와 군 통신망의 양자보안 적용을 위한 공동 연구 협약",
+    "source": "https://www.ligdefenseaerospace.com/news/nex1newsView.do?bbs_no=6970",
+    "name": "LIG디펜스앤에어로스페이스",
+    "market": "KOSPI",
+    "seg": "network"
+  },
+  {
+    "id": "307950",
+    "product": "차량 사이버보안 개발 직무에 임베디드 양자내성암호 선행 개발을 명시",
+    "source": "https://kr.linkedin.com/jobs/view/차량-사이버보안-솔루션-개발-at-hyundai-autoever-4197736927",
+    "name": "현대오토에버",
+    "market": "KOSPI",
+    "seg": "embedded"
+  },
+  {
+    "id": "140430",
+    "product": "양자내성암호를 적용한 출입통제 및 경보감시 플랫폼 AxiQuant",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000012",
+    "name": "카티스",
+    "market": "KOSDAQ",
+    "seg": "identity"
+  },
+  {
+    "id": "122450",
+    "product": "종속회사 KX넥스지의 양자내성암호 VPN 출시",
+    "source": "https://kxgroup.co.kr/sub/sub04_02.php?boardid=press&category=&idx=43&mode=view",
+    "name": "KX",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "143160",
+    "product": "노르마와 영상보안 장비용 양자내성암호 솔루션 공동 개발 협약",
+    "source": "https://idisglobal.com/index/latest_view/2997?country=kr&lang=kr",
+    "name": "아이디스",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "039570",
+    "product": "공동주택 단지 서버와 세대 월패드에 양자내성암호를 적용하기 위한 협약",
+    "source": "https://www.hdc-holdings.com/ko/pr/news/view?newsroomIdx=685",
+    "name": "HDC랩스",
+    "market": "KOSPI",
+    "seg": "embedded"
+  },
+  {
+    "id": "099320",
+    "product": "지구관측과 양자키분배를 지원하는 인공위성 장치 특허",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000821",
+    "name": "쎄트렉아이",
+    "market": "KOSDAQ",
+    "seg": "embedded"
+  },
+  {
+    "id": "032190",
+    "product": "BTQ와 결제망에 하드웨어 기반 양자내성암호를 적용하는 협력",
+    "source": "https://www.sec.gov/Archives/edgar/data/1821866/000127956926000302/ex991.htm",
+    "name": "다우데이타",
+    "market": "KOSDAQ",
+    "seg": "data"
+  },
+  {
+    "id": "163730",
+    "product": "iM뱅크 및 BTQ와 양자내성암호 기반 원화 스테이블코인 실증",
+    "source": "https://www.sec.gov/Archives/edgar/data/1821866/000127956926000381/ex991.htm",
+    "name": "핑거",
+    "market": "KOSDAQ",
+    "seg": "data"
+  },
+  {
+    "id": "139130",
+    "product": "자회사 iM뱅크가 양자내성암호 기반 원화 스테이블코인 실증 주도",
+    "source": "https://www.sec.gov/Archives/edgar/data/1821866/000127956926000381/ex991.htm",
+    "name": "iM금융지주",
+    "market": "KOSPI",
+    "seg": "data"
+  },
+  {
+    "id": "053800",
+    "product": "자사 암호모듈과 양자난수생성기를 연동해 KT와 양자 VPN 실증",
+    "source": "https://company.ahnlab.com/kr/news/press_release_view.do?seqPressRelease=4826",
+    "name": "안랩",
+    "market": "KOSDAQ",
+    "seg": "endpoint"
+  },
+  {
+    "id": "411080",
+    "product": "전력망 양자내성암호 전환 관리시스템 개발",
+    "source": "https://www.sandslab.io/ko/company/newsroom/sandslab-press-83",
+    "name": "샌즈랩",
+    "market": "KOSDAQ",
+    "seg": "secops"
+  },
+  {
+    "id": "263860",
+    "product": "양자내성암호 게이트웨이 원천기술 확보 및 키 관리 기능 내재화",
+    "source": "https://www.genians.co.kr/hubfs/00genian/IR/2026_Genians_IR_Book_KR.pdf?hsLang=ko#page=15",
+    "name": "지니언스",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "050960",
+    "product": "SSL VPN에 양자내성암호 알고리즘과 하이브리드 구성 지원",
+    "source": "https://www.soosanint.com/board/board_view.php?board_id=news&no=108&page=1",
+    "name": "수산아이앤티",
+    "market": "KOSDAQ",
+    "seg": "content"
+  },
+  {
+    "id": "184230",
+    "product": "키페어와 양자내성암호 기반 제로트러스트 사업 협력 협약",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001484",
+    "name": "SGA솔루션즈",
+    "market": "KOSDAQ",
+    "seg": "endpoint"
+  },
+  {
+    "id": "333050",
+    "product": "말레이시아 총리부 산하 ICU 로그인 시스템에 양자내성암호 적용 연구개발",
+    "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000035",
+    "name": "이노테나",
+    "market": "KOSDAQ",
+    "seg": "data"
+  },
+  {
+    "id": "451760",
+    "product": "위성 지상국 통신에 양자내성암호를 적용하는 실증",
+    "source": "https://kind.krx.co.kr/external/2026/08/14/001021/20260814003362/11012.htm",
+    "name": "컨텍",
+    "market": "KOSDAQ",
+    "seg": "network"
+  },
+  {
+    "id": "047560",
+    "product": "자회사 이스트시큐리티가 악성코드 탐지 시스템 MIST에 양자내성암호를 시범 적용(2021년)",
+    "source": "https://www.kisa.or.kr/402/form?lang_type=KO&page=6&postSeq=2108",
+    "name": "이스트소프트",
+    "market": "KOSDAQ",
+    "seg": "endpoint"
+  }
+]

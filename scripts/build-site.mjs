@@ -46,6 +46,18 @@ if (localMode && existsSync(localDir)) {
 }
 if (existsSync(join(ROOT, "data", "financials.json"))) cpSync(join(ROOT,"data","financials.json"),join(outDir,"data","financials.json"));
 
+const quantumFinancials = JSON.parse(readFileSync(join(ROOT, "data", "quantum-financials.json"), "utf8"));
+const financialPath = join(outDir, "data", "financials.json");
+if (existsSync(financialPath)) {
+  const annual = JSON.parse(readFileSync(financialPath, "utf8"));
+  const latest = new Map(annual.stocks.map(stock => [stock.id, stock]));
+  if (annual.workbookBaseDate >= quantumFinancials.workbookBaseDate) {
+    if (quantumFinancials.stocks.every(stock => latest.has(stock.id))) quantumFinancials.workbookBaseDate = annual.workbookBaseDate;
+    quantumFinancials.stocks = quantumFinancials.stocks.map(stock => latest.get(stock.id) || stock);
+  }
+}
+writeFileSync(join(outDir, "data", "quantum-financials.json"), JSON.stringify(quantumFinancials));
+
 // 큐레이션 카드: 스키마를 확인하고 날짜 내림차순으로 싣는다.
 const cards = JSON.parse(readFileSync(join(ROOT, "data", "curated", "cards.json"), "utf8"));
 const CATEGORIES = ["incident", "policy", "spending"];
@@ -143,9 +155,22 @@ for (const path of scripts) {
   const rewritten = source.replace(/(from "\.\.?\/[\w./-]+\.js)(")/g, `$1?v=${versions.js}$2`);
   if (rewritten !== source) writeFileSync(path, rewritten);
 }
+// Both stock pages use the same table, dialogs, responsive columns and quote client.
+const stockPage = readFileSync(join(outDir, "index.html"), "utf8");
+const quantumPage = stockPage
+  .replace("<title>사이버보안 모니터, 종목</title>", "<title>양자보안 종목 | 사이버보안 모니터</title>")
+  .replace('<body class="app">', '<body class="app" data-universe="quantum">')
+  .replace('href="index.html" aria-current="page"', 'href="index.html"')
+  .replace(/  <section class="stock-overview"[\s\S]*?(?=  <section class="table-section")/, "")
+  .replace(/      <div [^>]+id="view-switch">[\s\S]*?<\/div>/, '      <h2 class="quantum-heading">양자보안 종목</h2>')
+  .replace(/<script type="module" src="sectors\.js"><\/script>\n/, "");
+writeFileSync(join(outDir, "quantum.html"), quantumPage);
 for (const name of readdirSync(outDir).filter((file) => file.endsWith(".html"))) {
   const path = join(outDir, name);
-  const source = readFileSync(path, "utf8");
+  let source = readFileSync(path, "utf8");
+  const current = name === "quantum.html" ? ' aria-current="page"' : "";
+  source = source.replace(/(<a href="index\.html"(?: aria-current="page")?>종목<\/a>)/,
+      `$1\n    <a href="quantum.html"${current}>양자보안</a>`);
   const hasLocalReports = localMode && name === "positions.html" && existsSync(join(localDir, "data", "position-library.json"));
   const html = (hasLocalReports ? source.replace('<body class="positions-page">', '<body class="positions-page" data-report-library>') : source)
     .replace(/(href="[\w-]+\.css)(")/g, `$1?v=${versions.css}$2`)

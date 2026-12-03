@@ -2,7 +2,7 @@
 // 사용: node scripts/build-data.mjs [--out _site/data] [--prev 이전 snapshot.json]
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { loadUniverse, ROOT } from "../src/universe.mjs";
+import { loadUniverse, loadTrackedUniverse, quantumMembers, ROOT } from "../src/universe.mjs";
 import { fetchRealtime, fetchIndexRealtime, fetchDaily, fetchFinance, mapLimit } from "../src/naver.mjs";
 import { returnBases, financeMetrics, round } from "../public/lib/calc.js";
 
@@ -45,7 +45,7 @@ function median(values) {
 }
 
 async function main() {
-  const universe = loadUniverse();
+  const universe = loadTrackedUniverse();
   const domestic = universe.stocks.filter((stock) => stock.kind === "KR");
   const overseas = universe.stocks.filter((stock) => stock.kind === "GL");
 
@@ -111,13 +111,20 @@ async function main() {
     indices[index.id] = { name: index.name, kind: index.kind, q: quote, b: history.length ? returnBases(history, tradedDate(quote, history)) : null };
   }
 
-  const coverage = {
+  const mainIds = new Set(loadUniverse().stocks.map(stock => stock.id));
+  const mainStocks = stocks.filter(stock => mainIds.has(stock.id));
+  const members = new Map(quantumMembers().map(item => [item.id, item]));
+  const quantumStocks = stocks.filter(stock => members.has(stock.id)).map(stock => ({
+    ...stock, desc: members.get(stock.id).product, evidence: members.get(stock.id).source, aliases: members.get(stock.id).aliases || [],
+  }));
+  const coverageOf = stocks => ({
     total: stocks.length,
     quote: stocks.filter((stock) => stock.q).length,
     history: stocks.filter((stock) => stock.b).length,
     revenue: stocks.filter((stock) => stock.f?.rev != null).length,
     ttm: stocks.filter((stock) => stock.f?.revTtm != null).length,
-  };
+  });
+  const coverage = coverageOf(mainStocks);
 
   // 채움률이 직전 산출물의 절반 아래로 떨어지면 실패시켜 직전 배포를 그대로 둔다.
   if (prevPath && existsSync(prevPath)) {
@@ -136,10 +143,14 @@ async function main() {
     universeAsOf: universe.asOf,
     segments: universe.segments,
     countries: universe.countries,
-    fx, indices, coverage, errors, warnings, excluded, stocks,
+    fx, indices, coverage, errors, warnings, excluded, stocks: mainStocks,
   };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "snapshot.json"), JSON.stringify(snapshot));
+  writeFileSync(join(outDir, "quantum-snapshot.json"), JSON.stringify({
+    ...snapshot, stocks: quantumStocks, coverage: coverageOf(quantumStocks),
+    segments: universe.segments.filter(segment => quantumStocks.some(stock => stock.seg === segment.id)),
+  }));
   console.log("snapshot", JSON.stringify(coverage), "fx", JSON.stringify(fx));
   if (errors.length) console.log("errors:\n  " + errors.join("\n  "));
   if (excluded.length) console.log(`제외한 분기(universe.json finExclude): ${excluded.join(", ")}`);

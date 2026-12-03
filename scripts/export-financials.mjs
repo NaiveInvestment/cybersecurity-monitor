@@ -1,5 +1,5 @@
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
-import { loadUniverse, ROOT } from "../src/universe.mjs";
+import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 import { join } from "node:path";
 import { pushOrphan } from "../src/git-orphan.mjs";
 const snap = await (await fetch("http://127.0.0.1:8848/api/snapshot", {signal: AbortSignal.timeout(10000)})).json();
@@ -10,7 +10,7 @@ const clean = row => {
   if (row.horizons) out.horizons = Object.fromEntries(["oneMonth","threeMonth","highest"].map(k=>[k,row.horizons[k] ? Object.fromEntries(keys.filter(f=>row.horizons[k][f]!=null).map(f=>[f,row.horizons[k][f]])) : null]));
   return out;
 };
-const stocks = loadUniverse().stocks.filter(s=>s.kind==="KR").map(s=> {
+const stocks = loadTrackedUniverse().stocks.filter(s=>s.kind==="KR").map(s=> {
   const source = snap.stocks.find(x=>x.code===s.code);
   if (!source) throw new Error(`재무 코드 누락 ${s.code}`);
   return { code:s.code, id:s.id, name:s.name, annual:Object.fromEntries(Object.entries(source.annual||{}).map(([k,v])=>[k,clean(v)])), quarter:Object.fromEntries(Object.entries(source.quarter||{}).map(([k,v])=>[k,clean(v)])) };

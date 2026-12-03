@@ -27,10 +27,14 @@ export function comparisonSectorCodes() {
 }
 
 // universe.json을 화면과 수집기가 쓰는 평평한 목록으로 바꾼다. id는 국내 종목코드, 해외 티커.
-export function loadUniverse(path = new URL("../universe.json", import.meta.url)) {
+export function loadUniverse(path = new URL("../universe.json", import.meta.url), quantum = []) {
   const raw = JSON.parse(readFileSync(path, "utf8"));
+  const domesticIds = new Set(raw.domestic.map(row => row.code));
+  const extra = quantum.filter(row => !domesticIds.has(row.id)).map(row => ({
+    code: row.id, name: row.name, market: row.market, seg: row.seg, desc: row.product,
+  }));
   const stocks = [
-    ...raw.domestic.map((row) => ({
+    ...[...raw.domestic, ...extra].map((row) => ({
       id: row.code, kind: "KR", code: row.code, name: row.name, market: row.market, country: "KR", cur: "KRW",
       seg: row.seg, desc: row.desc, aliases: [],
       url: `https://m.stock.naver.com/domestic/stock/${row.code}/total`,
@@ -48,4 +52,13 @@ export function loadUniverse(path = new URL("../universe.json", import.meta.url)
     if (!raw.segments.some((segment) => segment.id === stock.seg)) throw new Error(`universe.json: ${stock.id}의 분야 ${stock.seg}가 정의에 없음`);
   }
   return { asOf: raw.asOf, segments: raw.segments, countries: raw.countries, indices: raw.indices, stocks };
+}
+
+export function quantumMembers() {
+  return JSON.parse(readFileSync(new URL("../data/quantum-members.json", import.meta.url), "utf8"));
+}
+
+// One feed subscription per stock, including companies shared by both pages.
+export function loadTrackedUniverse() {
+  return loadUniverse(undefined, quantumMembers());
 }

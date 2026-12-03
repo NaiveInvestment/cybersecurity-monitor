@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fetchShortBalance } from "../src/short-balance.mjs";
-import { loadUniverse, ROOT } from "../src/universe.mjs";
+import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
 const args = process.argv.slice(2);
 const option = name => args.includes(name) ? args[args.indexOf(name) + 1] : null;
@@ -10,7 +10,7 @@ const previous = [output, option("--prev")].filter(Boolean).flatMap(path => {
   try { return [JSON.parse(readFileSync(path, "utf8"))]; } catch { return []; }
 }).filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row?.asOf) && row.stocks)
   .sort((a, b) => b.asOf.localeCompare(a.asOf))[0];
-const domestic = loadUniverse().stocks.filter(stock => stock.kind === "KR");
+const domestic = loadTrackedUniverse().stocks.filter(stock => stock.kind === "KR");
 let data;
 try {
   data = await fetchShortBalance(domestic);

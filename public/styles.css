@@ -728,3 +728,6 @@ body.app .table-wrap::-webkit-scrollbar { display:none; }
   .org-table th, .org-table td { padding: 6px 6px; }
   .org-table tbody th { white-space: normal; word-break: keep-all; min-width: 72px; }
 }
+
+body[data-universe="quantum"] .grid .name .stock { white-space: normal; overflow-wrap: anywhere; }
+.quantum-heading { font-size: 18px; margin: 0 6px 0 0; }

@@ -22,6 +22,7 @@ on:
       - src/sessions.mjs
       - src/naver.mjs
       - public/lib/calc.js
+      - data/quantum-members.json
       - universe.json
       - .github/workflows/live-poller.yml
   workflow_dispatch:
