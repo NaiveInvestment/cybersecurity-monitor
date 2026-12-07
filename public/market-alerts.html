@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko" data-default-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>시장경보 | 사이버보안 모니터</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="market-alerts.css">
+</head>
+<body class="reading market-alerts-page">
+<header class="top">
+  <a class="brand" href="index.html" aria-label="사이버보안 모니터 첫 화면">
+    <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 2 4v6c0 5.4 3.4 9 8 11 4.6-2 8-6 8-11V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m6.5 11 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>사이버보안 모니터</span>
+  </a>
+  <nav aria-label="페이지">
+    <a href="index.html">종목</a>
+    <a href="market-alerts.html" aria-current="page">시장경보</a>
+    <a href="news.html">뉴스</a>
+    <a href="market-composition.html">시총 구성</a>
+    <a href="events.html">주요 이벤트</a>
+    <a href="positions.html">밸류체인</a>
+  </nav>
+  <div class="status"><button type="button" class="theme-btn" data-theme-toggle>라이트 모드</button></div>
+  <span class="company-name" lang="en">Capital Research &amp; FOEM Invest</span>
+</header>
+<main>
+  <header class="alerts-intro">
+    <h1>국내 보안주 시장경보</h1>
+    <p id="alerts-scope" role="status">종목과 KRX 공시를 불러오는 중입니다.</p>
+  </header>
+  <div id="alerts-board" hidden>
+    <div class="alerts-controls">
+      <div class="alerts-views" role="group" aria-label="시장경보 보기">
+        <button type="button" data-alerts-view="active" aria-pressed="true">지정 중 <span></span></button>
+        <button type="button" data-alerts-view="watch" aria-pressed="false">미지정 점검 <span></span></button>
+        <button type="button" data-alerts-view="waiting" aria-pressed="false" hidden>공시 확인 중 <span></span></button>
+      </div>
+      <input id="alerts-search" class="search" type="search" aria-label="종목 검색" placeholder="종목명, 코드 검색">
+    </div>
+    <p id="alerts-guide" class="alerts-guide"></p>
+    <section class="alerts-panel" aria-label="조회 결과">
+      <div id="alerts-result"></div>
+    </section>
+    <footer class="alerts-source">
+      <a href="https://kind.krx.co.kr/investwarn/investattentwarnrisky.do?method=investattentwarnriskyMain" target="_blank" rel="noopener noreferrer">KRX KIND 시장경보 ↗</a>
+    </footer>
+  </div>
+</main>
+<dialog id="market-warning-dialog" aria-labelledby="market-warning-title">
+  <header><h2 id="market-warning-title">시장경보</h2><button type="button" data-warning-close aria-label="시장경보 닫기" autofocus>×</button></header>
+  <div class="warning-detail"></div>
+</dialog>
+<script type="module" src="market-alerts.js"></script>
+</body>
+</html>

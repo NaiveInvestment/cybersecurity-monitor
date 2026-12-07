@@ -10,6 +10,8 @@ body.app .security-alert-widget {
 .stock-overview, .market-charts { font-variant-numeric: tabular-nums; }
 .kpi-controls { align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
 .kpi-controls h2 { margin: 0; font-size: clamp(20px, 2vw, 26px); line-height: 1.25; letter-spacing: -.045em; }
+.market-alerts-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; margin-right: auto; padding: 5px 11px; border: 1px solid var(--brand); border-radius: 5px; background: var(--surface-2); color: var(--brand); font-weight: 700; white-space: nowrap; }
+.market-alerts-link:hover { background: var(--surface-3); }
 .stock-overview .seg-switch, .market-charts .seg-switch {
   gap: 2px; padding: 2px; background: var(--surface-2); border: 1px solid var(--line-strong);
   border-radius: 6px; overflow: visible; align-items: stretch;
@@ -68,7 +70,8 @@ body.app .security-alert-widget {
 .activity-figure + .activity-figure { border-top: 1px solid var(--line); padding-top: 6px; }
 .activity-chart { height: auto; }
 @media (max-width: 640px) {
-  .kpi-controls { margin-top: 3px; }
+  .kpi-controls { margin-top: 3px; flex-wrap: wrap; }
+  .market-alerts-link { order: 3; width: 100%; min-height: 42px; }
   .stock-overview .kpi, .market-charts .sector-panel { padding: 12px; }
   .market-kpi-head { gap: 3px 6px; }
   .market-kpi-head h3, .market-charts h2 { font-size: 16px; }
