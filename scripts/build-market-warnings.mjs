@@ -6,6 +6,7 @@ import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
 import { noticeWindow, resolveMarketWarningNotices } from "../src/market-warning-notices.mjs";
 import { addReleaseReviews, releaseReviewFor } from "../src/kind-release-notices.mjs";
+import { fetchKrxDailyCloses } from "../src/krx-daily-closes.mjs";
 import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
 const args = process.argv.slice(2);
@@ -35,10 +36,11 @@ function save(path, data) {
 }
 
 const marketCodes = [...new Set(stocks.map(stock => stock.market))];
-const [indices, histories, marketQuotes, statusChecks, notices] = await Promise.all([
+const [indices, histories, regularCloses, marketQuotes, statusChecks, notices] = await Promise.all([
   Promise.all(marketCodes.map(async code => [code,
     await fetchDaily("KR", code, { ...range, type: "index" }).catch(() => [])])),
   mapLimit(stocks, 7, stock => fetchDaily("KR", stock.code, range)),
+  mapLimit(stocks, 6, stock => fetchKrxDailyCloses(stock.code)),
   fetchIndexRealtime("KR", marketCodes, { attempts: 1 }).catch(() => ({})),
   mapLimit(stocks, 6, async stock => {
     const basic = await getJson(`https://m.stock.naver.com/api/stock/${stock.code}/basic`, { attempts: 1 });
@@ -68,6 +70,10 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const calendar = [...new Set([...permittedDates, ...benchmark
     .filter(point => point.date === today).map(point => point.date)])];
   const history = histories[index].value || [];
+  const directCloses = regularCloses[index].value || [];
+  const savedCloses = notices.regularCloses?.[stock.id] || [];
+  const regular = [...new Map([...savedCloses, ...directCloses].map(row => [row.date, row])).values()]
+    .sort((a, b) => b.date.localeCompare(a.date));
   function sessionBases(target) {
     const idx = sessions.indexOf(target);
     if (idx < 1) return null;
@@ -80,7 +86,9 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const nextReady = next && sessions[sessions.indexOf(next) - 1] === latest;
   const designation = officialForStock(stock, official, today, calendar);
   for (const key of ["active", "upcoming"]) {
-    designation[key] = designation[key].map(row => ({ ...row, releaseReview: releaseReviewFor(row, sessions, today) }));
+    designation[key] = designation[key].map(row => ({
+      ...row, releaseReview: releaseReviewFor(row, sessions, today, regular, cutoff),
+    }));
   }
   const crossCheck = statusChecks[index];
   const names = { attention: "투자주의", warning: "투자경고", danger: "투자위험" };
@@ -90,8 +98,9 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
     designation.complete = false;
     designation.recheck = ["투자주의", "투자경고", "투자위험"].includes(crossCheck.value) ? crossCheck.value : "";
   }
-  return [stock.id, { official: designation,
-    prices: priceChecks(history, benchmark, cutoff),
+  const prices = priceChecks(history, benchmark, cutoff);
+  const officialClose = regular.find(point => point.date <= cutoff) || null;
+  return [stock.id, { official: designation, prices, officialClose,
     intraday: sessionBases(today), nextSession: nextReady ? sessionBases(next) : null }];
 }));
 const payload = { checkedAt: new Date(now).toISOString(), officialDate: today, officialCheckedAt, source: KIND_WARNINGS,

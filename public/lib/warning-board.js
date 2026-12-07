@@ -29,7 +29,7 @@ export function marketWarningBoard(stocks, warnings, indices, shortHeat, now = D
     const designations = [...(official?.active || [])].sort((a, b) => severity[b.level] - severity[a.level]);
     const upcoming = official?.upcoming?.[0];
     const first = designations[0];
-    const base = { stock, upcoming };
+    const base = { stock, upcoming, officialClose: row?.officialClose };
     if (first) {
       const recent = official.complete ? official.recentRelease : null;
       active.push({ ...base, first, reasons: [...new Set(designations.map(item => item.reason).filter(Boolean))],
@@ -41,7 +41,9 @@ export function marketWarningBoard(stocks, warnings, indices, shortHeat, now = D
       waiting.push({ ...base, recheck: official?.recheck || null });
     }
   }
-  active.sort((a, b) => severity[b.first.level] - severity[a.first.level] || compareName(a, b));
+  const decisionDate = entry => entry.first.releaseReview?.date || entry.first.released || "9999-12-31";
+  active.sort((a, b) => severity[b.first.level] - severity[a.first.level] ||
+    decisionDate(a).localeCompare(decisionDate(b)) || compareName(a, b));
   watch.sort((a, b) => Number(Boolean(b.upcoming)) - Number(Boolean(a.upcoming)) ||
     priceOrder[a.proximity.state] - priceOrder[b.proximity.state] ||
     (a.proximity.remaining ?? Infinity) - (b.proximity.remaining ?? Infinity) || compareName(a, b));

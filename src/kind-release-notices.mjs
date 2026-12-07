@@ -22,8 +22,23 @@ export function parseReleaseReview(html, notice, source) {
   const parsed = Date.parse(date);
   if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== date ||
       parsed - Date.parse(notice.effective) < 0 || parsed - Date.parse(notice.effective) > 90 * 86400000) return null;
-  const criteria = text.slice(text.indexOf("해제요건"), review.index);
-  return { date, source, nextSession: /그\s*다음\s*(?:매매거래일|거래일|날)에\s*(?:지정\s*)?해제/.test(criteria) };
+  const criteria = text.slice(text.lastIndexOf("해제요건", review.index), review.index);
+  const result = { date, source, nextSession: /그\s*다음\s*(?:매매거래일|거래일|날)에\s*(?:지정\s*)?해제/.test(criteria) };
+  const footnote = text.slice(review.index + review[0].length, review.index + review[0].length + 160);
+  const base = /5일\s*전날\s*(?:및|과|와)\s*15일\s*전날은\s*각각\s*\d{1,2}월\s*\d{1,2}일\s*(?:및|과|와)\s*(\d{1,2})월\s*(\d{1,2})일/.exec(footnote);
+  const condition = /15일\s*전날\s*\(\s*T\s*-\s*15\s*\)의\s*종가보다\s*(75|100)\s*%\s*이상\s*상승/.exec(criteria);
+  if (base && condition) {
+    const baseMonthDay = pad(base[1]) + "-" + pad(base[2]);
+    const baseYear = Number(date.slice(0, 4)) - Number(baseMonthDay > date.slice(5));
+    const baseDate = baseYear + "-" + baseMonthDay;
+    const baseTime = Date.parse(baseDate);
+    if (Number.isFinite(baseTime) && new Date(baseTime).toISOString().slice(0, 10) === baseDate &&
+        parsed - baseTime > 0 && parsed - baseTime <= 45 * 86400000) {
+      result.thresholdBaseDate = baseDate;
+      result.thresholdRate = Number(condition[1]);
+    }
+  }
+  return result;
 }
 
 async function kindText(request, url, options = {}) {
@@ -81,10 +96,18 @@ export async function addReleaseReviews(official, stocks, today, request = fetch
   return [...eligible.keys()].filter(row => row.releaseReview).length;
 }
 
-export function releaseReviewFor(row, sessions, today) {
+export function releaseReviewFor(row, sessions, today, history = [], cutoff = null) {
   const review = row.releaseReview;
   if (!review || !isoDay.test(review.date) || !sourcePattern.test(review.source)) return null;
   const firstPossible = review.nextSession === true && review.date >= today && sessions.includes(review.date)
     ? sessions.find(day => day > review.date) ?? null : null;
-  return { date: review.date, source: review.source, firstPossible };
+  const context = { date: review.date, source: review.source, firstPossible };
+  const baseDate = review.thresholdBaseDate;
+  const baseClose = firstPossible && cutoff && isoDay.test(baseDate || "") && baseDate <= cutoff && baseDate < review.date
+    ? history.find(point => point.date === baseDate)?.close : null;
+  const rate = review.thresholdRate;
+  if (Number.isFinite(baseClose) && baseClose > 0 && [75, 100].includes(rate)) {
+    context.threshold15 = { baseDate, baseClose, rate, price: baseClose * (100 + rate) / 100 };
+  }
+  return context;
 }

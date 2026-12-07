@@ -1,4 +1,4 @@
-import { esc, fmtKst, fmtPrice, loadJson, initTheme } from "./common.js";
+import { esc, fmtKst, fmtPct, fmtPrice, loadJson, initTheme } from "./common.js";
 import { bindMarketWarnings, showMarketWarnings, updateMarketWarningPrices, validOfficial } from "./lib/market-warnings.js";
 import { marketWarningBoard } from "./lib/warning-board.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
@@ -7,17 +7,18 @@ const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
 const priceLabels = { hit: "가격 도달", near: "가격 근접", below: "가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
 const viewCopy = {
-  active: "현재 지정 중인 종목입니다. 해제 가능일은 KRX 요건 충족 시 적용됩니다.",
+  overview: "지정 중, 지정 예정, 예고 가격 도달 순입니다. * 표시는 요건 충족 시 해제 가능일입니다.",
+  active: "* 표시는 요건 충족 시 해제 가능일입니다.",
   watch: "지정 예정과 가격 도달 종목을 먼저 표시합니다. 근접은 3, 5, 15거래일 급등 예고 가격 기준까지 5% 이내입니다. 실제 지정에는 추가 요건과 KRX 공시가 적용됩니다.",
   waiting: "공식 지정 여부를 확인 중인 종목입니다.",
 };
-const emptyCopy = { active: "현재 확인된 지정 종목이 없습니다.", watch: "현재 확인된 미지정 종목이 없습니다.", waiting: "공시 확인 중인 종목이 없습니다." };
+const emptyCopy = { overview: "현재 확인된 주요 경보 종목이 없습니다.", active: "현재 확인된 지정 종목이 없습니다.", watch: "현재 확인된 미지정 종목이 없습니다.", waiting: "공시 확인 중인 종목이 없습니다." };
 const won = value => Number.isFinite(value) ? `${fmtPrice(value, "KRW")}원` : "—";
-const time = day => day ? `<time datetime="${esc(day)}">${esc(day)}</time>` : "";
+const time = day => day ? `<time datetime="${esc(day)}" title="${esc(day)}">${esc(day.slice(5).replace("-", "/"))}</time>` : "—";
 const meta = value => value ? `<small class="alerts-meta">${esc(value)}</small>` : "";
 const status = (text, tone) => `<span class="alerts-status is-${tone}">${esc(text)}</span>`;
 let snapshot, warnings, shortHeat;
-let view = "active";
+let view = "overview";
 let lastMarkup = "";
 let dialogOfficial = false;
 
@@ -27,27 +28,42 @@ function scheduledNotice(notice) {
 
 function stockCell(stock) {
   return `<th scope="row"><button type="button" class="alerts-stock" data-alerts-stock="${esc(stock.id)}"
-    aria-label="${esc(stock.name)} 시장경보 상세">${esc(stock.name)}</button>${meta(stock.id)}</th>`;
+    aria-label="${esc(stock.name)} 시장경보 상세" title="${esc(stock.id)}">${esc(stock.name)}</button></th>`;
 }
 
-function activeRow({ stock, first, upcoming, reasons, schedule }) {
-  const review = schedule.fields.find(field => field.label === "최초 해제 판단일");
-  const release = schedule.fields.find(field => ["확정 해제일", "해제 가능일", "해제일"].includes(field.label));
-  const source = schedule.source ? `<a class="alerts-source-link" href="${esc(schedule.source)}"
-    target="_blank" rel="noopener noreferrer">지정 공시 ↗</a>` : "";
-  const releaseText = release ? `<span class="alerts-focus">${time(release.date) || esc(release.text)}</span>
-    ${release.date ? `<span class="alerts-meta alerts-release-note">
-      ${esc([release.label, release.text].filter(Boolean).join(" "))} ${source}</span>` : ""}` : "";
-  const ending = first.level === "attention" ?
-    '<span class="alerts-focus">1거래일</span>' : "";
+function percentCell(value, kind) {
+  const tone = Number.isFinite(value) && value !== 0 ? (value > 0 ? "up" : "down") : "";
+  return `<td class="alerts-num ${kind}-${tone}">${Number.isFinite(value) ? fmtPct(value) : "—"}</td>`;
+}
+
+function overviewRow({ stock, first, upcoming, schedule, proximity, officialClose }) {
+  const { close, date: closeDate, dayChange } = officialClose || {};
+  const review = schedule?.fields.find(field => field.label === "최초 해제 판단일");
+  const release = schedule?.fields.find(field => ["확정 해제일", "해제 가능일", "해제일"].includes(field.label));
+  const candidate = !first && proximity?.rule;
+  const limit = review && release?.label === "해제 가능일" ? first.releaseReview?.threshold15 : null;
+  const threshold = limit?.price ?? candidate?.cutoffPrice;
+  const gap = threshold > 0 && close > 0 ? (threshold / close - 1) * 100 : null;
+  const current = first ? status(levels[first.level], first.level)
+    : upcoming ? status("지정 예정", "planned")
+      : status(proximity.state === "hit" && proximity.intraday ? "장중 도달" : priceLabels[proximity.state], proximity.state);
+  const reviewDate = schedule?.source && review?.date
+    ? `<a class="alerts-source-link" href="${esc(schedule.source)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(stock.name)} KRX 지정 공시, ${esc(review.date)}">${time(review.date)}</a>`
+    : time(review?.date);
+  const releaseDate = release?.date ? `${time(release.date)}${release.label === "해제 가능일" ? "<sup>*</sup>" : ""}`
+    : release?.text ? esc(release.text) : first?.level === "attention" ? "1거래일" : "—";
+  const priceTitle = limit ? `15거래일 기준 ${limit.baseDate} 종가 ${won(limit.baseClose)}, 상승 기준 +${limit.rate}%`
+    : candidate?.text || "";
+  const reason = first?.reason || (upcoming ? `${upcoming.effective} ${levels[upcoming.level]} 지정 예정` : "");
   return `<tr data-stock="${esc(stock.id)}">
     ${stockCell(stock)}
-    <td>${status(levels[first.level], first.level)}${meta(reasons.join(", "))}${scheduledNotice(upcoming)}</td>
-    <td class="alerts-desktop">${time(first.effective)}</td>
-    <td class="alerts-desktop">${time(review?.date) || "—"}</td>
-    <td>${ending}${releaseText}
-      <span class="alerts-mobile alerts-meta">지정 ${time(first.effective)}${review ? `<br>최초 판단 ${time(review.date)}` : ""}</span>
-      ${!release?.date && source ? `<span class="alerts-meta">${source}</span>` : ""}</td>
+    <td class="alerts-num" title="${esc(closeDate || "")}">${won(close)}</td>
+    ${percentCell(dayChange, "change")}
+    <td title="${esc(reason)}">${current}</td>
+    <td>${reviewDate}</td>
+    <td>${releaseDate}</td>
+    <td class="alerts-num" title="${esc(priceTitle)}">${Number.isFinite(threshold) ? threshold.toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}${candidate ? ' <small class="alerts-basis">예고</small>' : ""}</td>
+    ${percentCell(gap, "gap")}
   </tr>`;
 }
 
@@ -73,18 +89,27 @@ function waitingRow({ stock, upcoming, recheck }) {
 }
 
 const dateCol = label => `<th scope="col" class="alerts-desktop">${label}</th>`;
+const overviewColumns = "<colgroup>" + "<col>".repeat(8) + "</colgroup>";
+const overviewHeader = [
+  ["종가", true], ["전일비", true], ["현재 상태"], ["최초 해제 판단일"], ["해제일"],
+  ["가격 기준", true], ["종가 대비", true],
+].map(([label, numeric]) => `<th scope="col"${numeric ? ' class="alerts-num"' : ""}>${label}</th>`).join("");
 const tables = {
-  active: { row: activeRow, header: `<th scope="col">지정 상태</th>${dateCol("지정일")}${dateCol("최초 해제 판단일")}<th scope="col">해제 일정</th>` },
+  overview: { row: overviewRow, header: overviewHeader },
+  active: { row: overviewRow, header: overviewHeader },
   watch: { row: riskRow, header: `<th scope="col">가격 접근도</th>${dateCol("비교 가격")}${dateCol("가까운 가격 기준")}<th scope="col">기준까지</th>` },
   waiting: { row: waitingRow, header: '<th scope="col">공시 상태</th>' },
 };
 
 function render() {
   const board = marketWarningBoard(snapshot.stocks, warnings, snapshot.indices, shortHeat);
+  board.overview = [...board.active, ...board.watch.filter(entry => entry.upcoming || entry.proximity.state === "hit")];
   const checkedAt = warnings?.officialCheckedAt ?? warnings?.checkedAt;
-  const scope = [`국내 보안주 ${board.total}종목`, board.verified ? `KRX 공시 ${fmtKst(checkedAt)} 조회` : "최신 KRX 공시 확인 대기"].join(" / ");
+  const closeDate = [...board.active, ...board.watch].map(row => row.officialClose?.date || "").sort().at(-1);
+  const scope = [`국내 보안주 ${board.total}종목`, closeDate ? `${closeDate} KRX 종가, 다음 금융` : null,
+    board.verified ? `KRX 공시 ${fmtKst(checkedAt)} 조회` : "최신 KRX 공시 확인 대기"].filter(Boolean).join(" / ");
   if ($("#alerts-scope").textContent !== scope) $("#alerts-scope").textContent = scope;
-  if (view === "waiting" && !board.waiting.length) view = "active";
+  if (view === "waiting" && !board.waiting.length) view = "overview";
   for (const button of document.querySelectorAll("[data-alerts-view]")) {
     const desk = button.dataset.alertsView;
     const count = String(board[desk].length);
@@ -98,9 +123,11 @@ function render() {
   const query = $("#alerts-search").value.trim().toLowerCase();
   const rows = board[view].filter(({ stock }) => `${stock.name} ${stock.id}`.toLowerCase().includes(query));
   const { row, header } = tables[view];
-  const label = { active: "현재 지정 종목과 해제 일정", watch: "미지정 종목의 급등 가격 기준", waiting: "공시 확인 중인 종목" }[view];
-  const markup = rows.length ? `<table class="alerts-table" aria-label="${label}">
-    <thead><tr><th scope="col">종목</th>${header}</tr></thead><tbody>${rows.map(row).join("")}</tbody></table>` :
+  const concise = row === overviewRow;
+  const label = { overview: "주요 경보 종목과 해제 일정", active: "현재 지정 종목과 해제 일정", watch: "미지정 종목의 급등 가격 기준", waiting: "공시 확인 중인 종목" }[view];
+  const markup = rows.length ? `<table class="alerts-table${concise ? " alerts-table-overview" : ""}" aria-label="${label}">${concise ? overviewColumns : ""}
+    <thead><tr><th scope="col">종목</th>${header}</tr></thead><tbody>${rows.map(row).join("")}</tbody></table>
+    ${concise ? '<p class="alerts-price-note">가격 기준은 공시에 명시된 15거래일 해제 조건값입니다. 해제에는 다른 조건도 적용됩니다. 예고 기준가는 별도로 표시합니다.</p>' : ""}` :
     `<p class="alerts-empty">${query ? "검색 결과가 없습니다." : emptyCopy[view]}</p>`;
   if (markup === lastMarkup) return;
   const focused = document.activeElement?.dataset.alertsStock;
@@ -169,7 +196,7 @@ async function refreshHeat(path) {
 
 function setViewFromHash() {
   const requested = location.hash.slice(1);
-  view = Object.hasOwn(tables, requested) ? requested : "active";
+  view = Object.hasOwn(tables, requested) ? requested : "overview";
   render();
 }
 
@@ -190,7 +217,7 @@ async function main() {
     const button = event.target.closest("[data-alerts-view]");
     if (button) {
       view = button.dataset.alertsView;
-      history.replaceState(null, "", view === "active" ? location.pathname + location.search : `#${view}`);
+      history.replaceState(null, "", view === "overview" ? location.pathname + location.search : `#${view}`);
       render();
     }
     const stockButton = event.target.closest("[data-alerts-stock]");

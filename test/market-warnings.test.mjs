@@ -115,6 +115,28 @@ test("KIND release review uses the matching designation date and next trading se
   assert.equal(releaseReviewFor(withReview, ["2026-12-21"], "2026-12-07").firstPossible, null);
 });
 
+test("the 15-session threshold uses only a closed price on the reference date published by KIND", () => {
+  const source = "https://kind.krx.co.kr/external/2026/12/04/000795/20261204001907/70804.htm";
+  const target = row("warning", "2026-12-07");
+  const html = "<p>2. 지정일 2026년 12월 07일</p><p>5. 해제요건 그 다음 날에 해제됨</p>" +
+    "<p>판단일(T)의 종가가 15일 전날(T-15)의 종가보다 100% 이상 상승</p>" +
+    "<p>투자경고종목 해제여부의 최초 판단일은 12월 18일(예정)이며, " +
+    "5일 전날 및 15일 전날은 각각 12월 11일 및 11월 27일(예정)이며</p>";
+  const releaseReview = parseReleaseReview(html, target, source);
+  assert.equal(releaseReview.thresholdBaseDate, "2026-11-27");
+  assert.equal(parseReleaseReview(html.replace("100%", "90%"), target, source).thresholdBaseDate, undefined);
+  assert.equal(parseReleaseReview(html.replace("11월 27일", "11월 32일"), target, source).thresholdBaseDate, undefined);
+  const sessions = ["2026-12-18", "2026-12-21"];
+  const quotes = [{ date: "2026-11-26", close: 6000 }, { date: "2026-11-27", close: 2247.5 }];
+  const checked = { ...target, releaseReview };
+  assert.deepEqual(releaseReviewFor(checked, sessions, "2026-12-07", quotes, "2026-12-07").threshold15,
+    { baseDate: "2026-11-27", baseClose: 2247.5, rate: 100, price: 4495 });
+  const rate75 = { ...target, releaseReview: parseReleaseReview(html.replace("100%", "75%"), target, source) };
+  assert.equal(releaseReviewFor(rate75, sessions, "2026-12-07", quotes, "2026-12-07").threshold15.price, 3933.125);
+  assert.equal(releaseReviewFor(checked, sessions, "2026-12-07", quotes, "2026-11-26").threshold15, undefined);
+  assert.equal(releaseReviewFor(checked, sessions, "2026-12-19", quotes, "2026-12-19").threshold15, undefined);
+});
+
 test("the schedule prioritizes confirmed releases and labels estimates and one-session cautions", () => {
   const active = row("warning", "2026-12-07");
   const review = { date: "2026-12-18", firstPossible: "2026-12-21",
