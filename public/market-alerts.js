@@ -5,9 +5,9 @@ import { startQuoteFeed } from "./lib/quote-feed.js";
 
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
-const priceLabels = { hit: "예고 가격 충족", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
+const priceLabels = { hit: "주의 후보 도달", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
 const viewCopy = {
-  overview: "미지정 행은 투자경고 예고의 가격 조건을 충족한 종목입니다. *는 요건 충족 시 해제 가능일입니다.",
+  overview: "주의 후보 도달은 투자경고 예고의 가격 조건을 충족했다는 뜻입니다. 지정 여부는 KRX 공시로 확인합니다. 별표는 조건부 해제일입니다.",
   active: "* 표시는 요건 충족 시 해제 가능일입니다.",
   watch: "공시된 지정 예정과 예고 가격을 충족한 종목부터 표시합니다. 근접은 예고 가격 기준까지 5% 이내입니다. 지정 여부는 추가 요건과 KRX 공시로 확인합니다.",
   waiting: "공식 지정 여부를 확인 중인 종목입니다.",
@@ -45,7 +45,7 @@ function overviewRow({ stock, first, upcoming, schedule, proximity, officialClos
   const threshold = limit?.price ?? candidate?.cutoffPrice;
   const gap = threshold > 0 && close > 0 ? (threshold / close - 1) * 100 : null;
   const current = first ? status(levels[first.level], first.level)
-    : upcoming ? status(`${levels[upcoming.level].slice(2)} 예정`, "planned") : status("미지정", "unknown");
+    : upcoming ? status(`${levels[upcoming.level].slice(2)} 예정`, "planned") : status(priceLabels.hit, "hit");
   const reviewDate = schedule?.source && review?.date
     ? `<a class="alerts-source-link" href="${esc(schedule.source)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(stock.name)} KRX 지정 공시, ${esc(review.date)}">${time(review.date)}</a>`
     : time(review?.date);
@@ -91,7 +91,7 @@ function waitingRow({ stock, upcoming, recheck }) {
 const dateCol = label => `<th scope="col" class="alerts-desktop">${label}</th>`;
 const overviewColumns = "<colgroup>" + "<col>".repeat(8) + "</colgroup>";
 const overviewHeader = [
-  ["종가", true], ["전일비", true], ["공시 상태"], ["최초 해제 판단일"], ["해제일"],
+  ["종가", true], ["전일비", true], ["현재 상태"], ["최초 해제 판단일"], ["해제일"],
   ["가격 기준", true], ["종가 대비", true],
 ].map(([label, numeric]) => `<th scope="col"${numeric ? ' class="alerts-num"' : ""}>${label}</th>`).join("");
 const tables = {

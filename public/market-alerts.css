@@ -22,21 +22,22 @@
 .alerts-stock { padding: 0; border: 0; background: transparent; color: var(--brand); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 .alerts-meta { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
 .alerts-status { font-weight: 700; }
-.alerts-status.is-warning, .alerts-status.is-danger, .alerts-status.is-hit { color: var(--up); }
+.alerts-status.is-warning, .alerts-status.is-danger { color: var(--up); }
+.alerts-status.is-hit { color: var(--brand); }
 .alerts-status.is-attention, .alerts-status.is-near, .alerts-status.is-planned { color: var(--accent); }
 .alerts-status.is-unknown, .alerts-status.is-partial { color: var(--muted); }
 .alerts-focus { color: var(--ink); font-weight: 650; }
 .alerts-table time { white-space: nowrap; }
 .alerts-source { margin-top: 11px; font-size: 12px; }
 .alerts-source a, .alerts-source-link { color: var(--brand); text-underline-offset: 2px; text-decoration: underline; }
-.alerts-table-overview { min-width: 765px; font-size: 14px; }
+.alerts-table-overview { min-width: 780px; font-size: 14px; }
 .alerts-table-overview col:nth-child(1) { width: 18%; }
 .alerts-table-overview col:nth-child(2) { width: 10%; }
 .alerts-table-overview col:nth-child(3) { width: 9%; }
-.alerts-table-overview col:is(:nth-child(4), :nth-child(7)) { width: 13%; }
+.alerts-table-overview col:nth-child(4) { width: 15%; }
 .alerts-table-overview col:nth-child(5) { width: 14%; }
-.alerts-table-overview col:nth-child(6) { width: 12%; }
-.alerts-table-overview col:nth-child(8) { width: 11%; }
+.alerts-table-overview col:is(:nth-child(6), :nth-child(7)) { width: 12%; }
+.alerts-table-overview col:nth-child(8) { width: 10%; }
 .alerts-table.alerts-table-overview :is(th, td) {
   width: auto; height: 38px; padding: 7px 10px; vertical-align: middle; white-space: nowrap;
 }
