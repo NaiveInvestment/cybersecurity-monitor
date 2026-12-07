@@ -71,6 +71,15 @@
   .alerts-table:not(.alerts-table-overview) thead th:nth-child(2) { width: 33%; }
   .alerts-table:not(.alerts-table-overview) thead th:last-child { width: 40%; }
   .alerts-table th, .alerts-table td { padding: 9px 7px; }
+  .alerts-table-overview col:nth-child(1) { width: 124px; }
+  .alerts-table-overview col:nth-child(2) { width: 76px; }
+  .alerts-table-overview col:nth-child(3) { width: 58px; }
+  .alerts-table-overview col:nth-child(4) { width: 106px; }
+  .alerts-table-overview col:nth-child(5) { width: 115px; }
+  .alerts-table-overview col:nth-child(6) { width: 100px; }
+  .alerts-table-overview col:nth-child(7) { width: 105px; }
+  .alerts-table-overview col:nth-child(8) { width: 96px; }
+  .alerts-table.alerts-table-overview :is(th, td) { padding-inline: 6px; }
   .alerts-desktop { display: none; }
   .alerts-mobile { display: block; }
 }
