@@ -5,11 +5,11 @@ import { startQuoteFeed } from "./lib/quote-feed.js";
 
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
-const priceLabels = { hit: "가격 도달", near: "가격 근접", below: "가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
+const priceLabels = { hit: "예고 가격 충족", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
 const viewCopy = {
-  overview: "지정 중, 지정 예정, 예고 가격 도달 순입니다. * 표시는 요건 충족 시 해제 가능일입니다.",
+  overview: "미지정 행은 투자경고 예고의 가격 조건을 충족한 종목입니다. *는 요건 충족 시 해제 가능일입니다.",
   active: "* 표시는 요건 충족 시 해제 가능일입니다.",
-  watch: "지정 예정과 가격 도달 종목을 먼저 표시합니다. 근접은 3, 5, 15거래일 급등 예고 가격 기준까지 5% 이내입니다. 실제 지정에는 추가 요건과 KRX 공시가 적용됩니다.",
+  watch: "공시된 지정 예정과 예고 가격을 충족한 종목부터 표시합니다. 근접은 예고 가격 기준까지 5% 이내입니다. 지정 여부는 추가 요건과 KRX 공시로 확인합니다.",
   waiting: "공식 지정 여부를 확인 중인 종목입니다.",
 };
 const emptyCopy = { overview: "현재 확인된 주요 경보 종목이 없습니다.", active: "현재 확인된 지정 종목이 없습니다.", watch: "현재 확인된 미지정 종목이 없습니다.", waiting: "공시 확인 중인 종목이 없습니다." };
@@ -45,8 +45,7 @@ function overviewRow({ stock, first, upcoming, schedule, proximity, officialClos
   const threshold = limit?.price ?? candidate?.cutoffPrice;
   const gap = threshold > 0 && close > 0 ? (threshold / close - 1) * 100 : null;
   const current = first ? status(levels[first.level], first.level)
-    : upcoming ? status("지정 예정", "planned")
-      : status(proximity.state === "hit" && proximity.intraday ? "장중 도달" : priceLabels[proximity.state], proximity.state);
+    : upcoming ? status(`${levels[upcoming.level].slice(2)} 예정`, "planned") : status("미지정", "unknown");
   const reviewDate = schedule?.source && review?.date
     ? `<a class="alerts-source-link" href="${esc(schedule.source)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(stock.name)} KRX 지정 공시, ${esc(review.date)}">${time(review.date)}</a>`
     : time(review?.date);
@@ -54,7 +53,8 @@ function overviewRow({ stock, first, upcoming, schedule, proximity, officialClos
     : release?.text ? esc(release.text) : first?.level === "attention" ? "1거래일" : "—";
   const priceTitle = limit ? `15거래일 기준 ${limit.baseDate} 종가 ${won(limit.baseClose)}, 상승 기준 +${limit.rate}%`
     : candidate?.text || "";
-  const reason = first?.reason || (upcoming ? `${upcoming.effective} ${levels[upcoming.level]} 지정 예정` : "");
+  const reason = first?.reason || (upcoming ? `${upcoming.effective} ${levels[upcoming.level]} 지정 예정`
+    : candidate ? `KRX 지정 공시 없음. ${proximity.intraday ? "장중 " : ""}투자경고 예고 가격 조건 충족.` : "");
   return `<tr data-stock="${esc(stock.id)}">
     ${stockCell(stock)}
     <td class="alerts-num" title="${esc(closeDate || "")}">${won(close)}</td>
@@ -73,7 +73,7 @@ function riskRow({ stock, upcoming, proximity }) {
   const distance = state === "hit" ? "도달" : Number.isFinite(remaining) ? `+${remaining.toFixed(2)}%` : "—";
   return `<tr data-stock="${esc(stock.id)}" data-price-state="${state}">
     ${stockCell(stock)}
-    <td>${upcoming ? status("지정 예정", "planned") + scheduledNotice(upcoming) : status(priceLabels[state], state)}
+    <td>${upcoming ? status(`${levels[upcoming.level]} 예정`, "planned") + scheduledNotice(upcoming) : status(priceLabels[state], state)}
       ${upcoming && rule ? meta(priceLabels[state]) : ""}${rule && !complete ? meta("일부 기간만 비교") : ""}</td>
     <td class="alerts-desktop">${won(quote)}${meta(priceBasis)}${waiting ? meta("당일 가격 대기") : ""}</td>
     <td class="alerts-desktop">${won(rule?.cutoffPrice)}${meta(rule?.text)}</td>
@@ -91,7 +91,7 @@ function waitingRow({ stock, upcoming, recheck }) {
 const dateCol = label => `<th scope="col" class="alerts-desktop">${label}</th>`;
 const overviewColumns = "<colgroup>" + "<col>".repeat(8) + "</colgroup>";
 const overviewHeader = [
-  ["종가", true], ["전일비", true], ["현재 상태"], ["최초 해제 판단일"], ["해제일"],
+  ["종가", true], ["전일비", true], ["공시 상태"], ["최초 해제 판단일"], ["해제일"],
   ["가격 기준", true], ["종가 대비", true],
 ].map(([label, numeric]) => `<th scope="col"${numeric ? ' class="alerts-num"' : ""}>${label}</th>`).join("");
 const tables = {
