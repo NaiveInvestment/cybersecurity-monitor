@@ -64,13 +64,15 @@ if (!offline && stale) {
 }
 
 // ---- 합치기 ----
-const research = read(join(ROOT, "data", "incidents", "research.json")).incidents;
+const researchFile = read(join(ROOT, "data", "incidents", "research.json"));
+const updates = read(join(ROOT, "data", "incidents", "verified-updates.json"), []);
+const research = [...researchFile.incidents, ...updates];
 const newsLog = read(join(stateDir, "incident-log.json"))?.stories || [];
 const entityConfig = read(join(ROOT, "data", "incident-entities.json"));
 const newsItems = read(join(stateDir, "news.json"))?.items || [];
 // 원화 금전 피해 환산용 환율: 같은 조립의 시세 스냅샷, 없으면 직전 스냅샷, 그것도 없으면 환산하지 않는다.
 const fx = read(join(outDir, "snapshot.json"))?.fx?.USD || read(join(stateDir, "snapshot.json"))?.fx?.USD || null;
-const researchUntil = read(join(ROOT, "data", "incidents", "research.json")).collectedAt;
+const researchUntil = researchFile.collectedAt;
 const events = mergeEvents({ research, newsLog, entities: compileEntities(entityConfig), hacks, newsItems, since, fx, researchUntil });
 const ransomware = Object.fromEntries(Object.entries(rw.days).filter(([day]) => day >= since).sort().map(([day, v]) => [day, { total: v.total, KR: v.KR, kr: (v.kr || []).slice(0, 12) }]));
 mkdirSync(outDir, { recursive: true });

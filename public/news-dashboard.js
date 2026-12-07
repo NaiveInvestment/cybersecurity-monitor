@@ -36,7 +36,7 @@ export function renderPulse(region, end, archive, file) {
   document.querySelector("#pulse-range").textContent = `${fmtKst(mid)} ~ ${fmtKst(end)} KST`;
   const host = document.querySelector("#pulse-metrics");
   const note = document.querySelector("#pulse-method");
-  note.textContent = `수집 기사는 URL 중복을 제거해 최근 168시간과 그 앞 168시간을 비교합니다. 막대 하나는 24시간입니다. 속보는 30초마다 조회하며 감지 시각을 표시합니다. 기사 집계에는 정기 수집본만 사용합니다. 침해사고 보도는 해킹 분류 기사 중 원제목에서 실제 침해나 유출 발생을 언급한 기사입니다. 기사와 자동 감지 보도는 수집 피드의 국내외 분류를 따릅니다. 피해 강도는 사건 기록의 지역과 KST 날짜를 기준으로 유출 규모와 금전 피해를 로그 환산해 국내외 13개 7일 구간과 비교한 지수입니다. 규모 미공개, 보도 후보는 제외합니다.${file ? " 리서치 확인 " + file.researchUntil + "까지, 이후 확인 집계는 DeFiLlama만 반영." : ""}`;
+  note.textContent = `수집 기사는 URL 중복을 제거해 최근 168시간과 그 앞 168시간을 비교합니다. 막대 하나는 24시간입니다. 속보는 30초마다 조회하며 감지 시각을 표시합니다. 기사 집계에는 정기 수집본만 사용합니다. 침해사고 보도는 해킹 분류 기사 중 원제목에서 실제 침해나 유출 발생을 언급한 기사입니다. 기사와 자동 감지 보도는 수집 피드의 국내외 분류를 따릅니다. 피해 강도는 사건 기록의 지역과 KST 날짜를 기준으로 유출 규모와 금전 피해를 로그 환산해 국내외 13개 7일 구간과 비교한 지수입니다. 규모 미공개, 보도 후보는 제외합니다.${file ? " 정기 원문 조사 " + file.researchUntil + "까지, 이후 개별 확인 사례와 DeFiLlama 반영." : ""}`;
   let counts = '<div class="pulse-message">보관 기사 집계 중</div>';
   if (archive?.failed) counts = `<div class="pulse-message">보관 기사 ${archive.failed}일분을 불러오지 못해 기사 비교를 보류했습니다. <button type="button" id="pulse-retry">다시 조회</button></div>`;
   if (archive && !archive.failed) {
@@ -85,7 +85,7 @@ export function renderGlobalPulse(end, archive, file) {
   } else if (archive?.failed) number = '<section class="metric"><h4>수집 기사</h4><p>일부 보관 기사 누락 <button type="button" id="global-retry">다시 조회</button></p></section>';
   host.innerHTML = number + historyMetric(series,"count","확인 집계 사고","건") + historyMetric(series,"value","확인 피해 강도","점");
   document.querySelector("#global-method").textContent = "기사는 마지막 수집 시각 기준 최근 168시간과 직전 168시간을 비교합니다. 사고는 날짜만 기록돼 KST 날짜 기준 7일씩 비교합니다. 기사 막대는 24시간, 사고 건수와 피해 강도 막대는 7일입니다. 피해 강도는 국내외 확인 사고의 유출 규모와 금전 피해를 구간별로 합산한 뒤 기존 로그 산식으로 계산한 0~100점 지수입니다. 피해 규모가 발표된 구간만 순위를 매깁니다.";
-  document.querySelector("#global-coverage").textContent = file ? `사고 리서치 ${file.researchUntil}까지, 이후 확인 집계는 DeFiLlama만 반영` : "";
+  document.querySelector("#global-coverage").textContent = file ? `정기 원문 조사 ${file.researchUntil}까지, 이후 개별 확인 사례와 DeFiLlama 반영` : "";
 }
 
 // Attach follow-up headlines only through the source URL and its existing story group.

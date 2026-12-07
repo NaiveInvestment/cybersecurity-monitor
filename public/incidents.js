@@ -1,14 +1,14 @@
-import { esc } from "./common.js";
-import { REGION_LABEL, weeksEnding, weeklyStats, compositeIndex, orgBreakdown, indexChart, countChart, sizeChart, hasRec, hasUsd, knownRec, knownUsd, fmtCount, fmtUsd, fmtKrw, isIncidentCandidate } from "./lib/incident-metrics.js";
+import { esc, fmtKst } from "./common.js";
+import { REGION_LABEL, weeksEnding, weeklyStats, compositeIndex, orgBreakdown, indexChart, countChart, sizeChart, hasRec, hasUsd, knownRec, knownUsd, fmtCount, fmtUsd, fmtKrw, isIncidentCandidate, isRecentCorroboratedReport } from "./lib/incident-metrics.js";
 
 const $ = (s) => document.querySelector(s);
 const fmt1 = (v) => v == null ? "-" : v.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const PAGE = 15;
-const state = { region: "ALL", query: "", sort: "d", shown: PAGE, countMode: "confirmed" };
+const state = { region: "ALL", query: "", sort: "d", shown: PAGE, countMode: "both" };
 let data = null;
 let weeks = [];
 let widths = "";
-let confirmed = [], candidates = [];
+let confirmed = [], candidates = [], corroborated = [];
 
 // 화면 기간은 13주 칸의 첫날부터. 그 앞 자료는 쓰지 않는다.
 const first = () => weeks[0].start;
@@ -38,12 +38,25 @@ function renderIndex() {
 
 function renderCounts() {
   const el = $("#cnt-chart");
-  const screening = state.countMode === "candidates";
-  const groups = regionList().map((r) => ({ key: r, label: REGION_LABEL[r], stats: weeklyStats(screening ? candidates : confirmed, weeks, r) }));
-  $("#cnt-title").textContent = screening ? "보도 후보 건수" : "확인 집계 건수";
-  $("#cnt-note").textContent = screening ? "실제 사고 보도를 골라 같은 사고의 여러 기사를 한 건으로 셉니다."
-    : `리서치 확인은 ${data.researchUntil}까지입니다. 이후 막대는 DeFiLlama 자료만 반영합니다. 최근 사고 보도는 ‘보도 후보’에서 볼 수 있습니다.`;
-  el.innerHTML = countChart(groups, weeks, { width: width(el), boundary: screening ? autoFrom() : null, left: 40, right: 64, plotH: 140 });
+  const mode = state.countMode;
+  const groups = regionList().flatMap(r => {
+    const group = (key, label, events) => ({ key, label: `${REGION_LABEL[r]} ${label}`, stats: weeklyStats(events, weeks, r) });
+    if (mode === "candidates") return [group(r, "보도 후보", candidates)];
+    const checked = group(r, "확인 집계", confirmed);
+    return mode === "both" ? [checked, group("reported", "복수 매체 보도 후보", corroborated)] : [checked];
+  });
+  const counts = {
+    both: ["주별 사고 건수", "보도 후보는 원문 조사 마감 이후 2곳 이상에서 수집된 사건입니다."],
+    confirmed: ["확인 집계 건수", `정기 원문 조사 ${data.researchUntil}까지. 이후에는 추가로 확인한 개별 사건과 DeFiLlama 집계를 반영합니다.`],
+    candidates: ["보도 후보 건수", "자동 수집한 전체 보도 후보입니다. 같은 사건의 여러 기사는 묶어서 셉니다."],
+  };
+  const [title, note] = counts[mode];
+  $("#cnt-title").textContent = title;
+  $("#cnt-note").textContent = `${note} ${fmtKst(data.updatedAt)} KST 갱신`;
+  $("#cnt-legend").hidden = mode !== "both";
+  if (mode === "both") $("#cnt-legend").innerHTML =
+    `<span class="${state.region === "GL" ? "GL" : "KR"}"><i></i>확인 집계</span><span class="reported"><i></i>복수 매체 보도 후보</span>`;
+  el.innerHTML = countChart(groups, weeks, { width: width(el), boundary: mode === "candidates" ? autoFrom() : null, left: 40, right: 64, plotH: 140 });
   // 랜섬웨어 피해 공개: 국내는 국내, 해외는 전 세계에서 국내를 뺀 것, 통합은 전 세계
   const pick = (v) => (state.region === "KR" ? v.KR : state.region === "GL" ? v.total - v.KR : v.total);
   const rwStats = weeks.map((w) => {
@@ -142,9 +155,10 @@ export function showIncidentHistory(file, region) {
     weeks = weeksEnding(data.until, 13);
     confirmed = data.events.filter(event => !isIncidentCandidate(event));
     candidates = data.events.filter(isIncidentCandidate);
+    corroborated = data.events.filter(event => isRecentCorroboratedReport(event, data.researchUntil));
   }
   if (state.region !== region) state.shown = PAGE;
   state.region = region;
-  $("#inc-notes").textContent = `리서치 확인은 ${data.researchUntil}까지입니다. 보도 수집과 자동 감지는 후보로 표시합니다. 출처는 사고 리서치 원문, 공개 보도, DeFiLlama, ransomware.live입니다.`;
+  $("#inc-notes").textContent = `정기 원문 조사는 ${data.researchUntil}까지입니다. 이후 추가 확인한 사례와 DeFiLlama를 확인 집계에 반영합니다. 보도 수집과 자동 감지는 후보로 표시합니다. 출처는 사고 리서치 원문, 공개 보도, DeFiLlama, ransomware.live입니다.`;
   render();
 }

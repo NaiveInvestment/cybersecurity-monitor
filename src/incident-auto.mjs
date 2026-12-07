@@ -26,6 +26,14 @@ const INCIDENT_PARTIES = [
   ["수협은행", "KR", /수협은행|\bSuhyup Bank\b/i],
   ["올리브영", "KR", /올리브영|\bOlive Young\b/i],
   ["다나와", "KR", /다나와|\bDanawa\b/i],
+  ["인터넷우체국", "KR", /인터넷\s*우체국|우정사업본부|\bKorea Post\b/i],
+  ["LG에너지솔루션", "KR", /LG\s*(?:에너지솔루션|엔솔|Energy Solution)/i],
+  ["NH투자증권", "KR", /NH\s*(?:투자증권|투자證|투증|증권|Investment\s*&\s*Securities)/i],
+  ["공소청", "KR", /공소청|복지징검다리/],
+  ["NC 다이노스", "KR", /(?:\bNC|엔씨)\s*다이노스/i],
+  ["금융투자협회", "KR", /금융투자협회|금투협/],
+  ["계명대학교", "KR", /계명대(?:학교)?/],
+  ["모두의 창업(로폼)", "KR", /모두의\s*창업|로폼/],
   ["과학기술인공제회", "KR", /과학기술인\s*공제회|(?:^|[^가-힣])과기공(?:제회)?(?=[^가-힣]|은|이|도|에|$)/],
   ["팸텍", "KR", /팸텍|\bPamtek\b/i],
   ["빗썸", "KR", /빗썸|\bBithumb\b/i],
@@ -52,10 +60,10 @@ const INCIDENT_PARTIES = [
 ];
 const NON_INCIDENT = /유출\s*(?:제로|0건)|의혹\s*부인.{0,15}사실무근|청문회['’”]?\s*예고|기업보안성적표|공격\s*사례\s*공개|정책\s*대응|과기혁신특위|단독\s*후속.{0,35}최초\s*보도|data breach suit|cyberattack funding|first autonomous AI cyberattack/i;
 const FBI_VICTIM = /\bFBI\s+(?:hacked|hit by|suffers?|fell victim to)\b|\b(?:hackers?|ransomware)\s+(?:breach(?:ed|es)?|hit|target(?:ed|s)?)\s+(?:the\s+)?FBI\b|(?:FBI|연방수사국)[,의\s]+(?:내부망|서버|시스템|네트워크).{0,10}(?:해킹|침해|유출)/i;
-const NON_PARTY = new Set(["범죄자", "치명적", "상장", "다크웹", "뚫린", "가사", "홈서비스", "블록체인", "보험중개사", "증권사", "피해자", "결제대행", "간편결제", "최근", "혹시", "줄잇", "해외송금업체", "독일", "의혹", "트럼프", "포티넷", "엔키화이트햇", "슈퍼컴퓨터마저", "suspected", "possible", "legislative", "was ansem", "south korea", "dam"]);
+const NON_PARTY = new Set(["범죄자", "치명적", "상장", "다크웹", "뚫린", "가사", "홈서비스", "블록체인", "보험중개사", "증권사", "피해자", "결제대행", "간편결제", "최근", "혹시", "줄잇", "해외송금업체", "독일", "의혹", "트럼프", "포티넷", "엔키화이트햇", "슈퍼컴퓨터마저", "대충격", "올해", "대구", "대경권", "프로야구", "suspected", "possible", "legislative", "was ansem", "south korea", "dam"]);
 
 const matchingParties = text => INCIDENT_PARTIES.filter(([, , pattern]) => pattern.test(text));
-const marketOrRetrospective = /\[특징주\]|보안주.{0,18}(?:강세|급등|상한가)|(?:유출|해킹|침해)\s*(?:(?:사태|사고)\s*)?\d+\s*(?:년|주년)(?:\s|[,.…]|$)|해킹 피해액.{0,24}전액 복구/;
+const marketOrRetrospective = /\[특징주\]|보안주.{0,18}(?:강세|급등|상한가)|(?:유출|해킹|침해)\s*(?:(?:사태|사고)\s*)?\d+\s*(?:년|주년)(?:\s|[,.…]|$)|해킹 피해액.{0,24}전액 복구|\breport on (?:the|its) .{1,35}\bhack\b/i;
 const assertedKoreanBreach = /^(?:\[[^\]]+\]\s*)?[가-힣A-Za-z0-9]{2,25}[,\s]+(?:해킹|랜섬웨어 공격)(?:\s*사고)?\s*[…⋯]/;
 export const reportsActualIncident = title => !marketOrRetrospective.test(title) && !COMMENTARY.test(title) &&
   (reportsIncident(title) || assertedKoreanBreach.test(title) || /^FBI\s+hacked (?:after|in|by)\b/i.test(title));

@@ -23,6 +23,8 @@ export function weeksEnding(until, n = 13) {
 
 export const inRegion = (region) => (e) => region === "ALL" || e.r === region;
 export const isIncidentCandidate = (event) => !["리서치", "DeFiLlama"].includes(event.via);
+export const isRecentCorroboratedReport = (event, researchUntil) =>
+  isIncidentCandidate(event) && event.d > researchUntil && event.media >= 2;
 export const hasRec = (e) => Number.isFinite(e.rec) && e.rec >= 0 && !e.claim;
 export const hasUsd = (e) => Number.isFinite(e.usd) && e.usd >= 0;
 export const knownRec = (e) => (e.rec && !e.claim ? e.rec : 0);
@@ -223,9 +225,10 @@ export function countChart(groups, weeks, { width = 800, boundary = null, left =
   weeks.forEach((w, i) => {
     groups.forEach((g, k) => {
       const v = g.stats[i].count;
+      if (!v) return;
       const x0 = left + band * i + (band - gw * groups.length - 2 * (groups.length - 1)) / 2 + k * (gw + 2);
       const names = g.stats[i].events.slice(0, 10).map((e) => e.n).join(", ");
-      p.push(`<rect class="ic-bar ${g.key}${w.partial ? " partial" : ""}" x="${r1(x0)}" y="${r1(y(v))}" width="${r1(gw)}" height="${r1(y(0) - y(v))}"><title>${esc(`${g.label} ${weekLabel(w)} 주 ${v}건${w.partial ? "(집계 중)" : ""}${names ? `: ${names}` : ""}`)}</title></rect>`);
+      p.push(`<rect class="ic-bar ${g.key}${w.partial ? " partial" : ""}" data-week="${w.start}" data-count="${v}" x="${r1(x0)}" y="${r1(y(v))}" width="${r1(gw)}" height="${r1(y(0) - y(v))}"><title>${esc(`${g.label} ${weekLabel(w)} 주 ${v}건${w.partial ? "(집계 중)" : ""}${names ? `: ${names}` : ""}`)}</title></rect>`);
       if (v && gw >= 9) p.push(`<text class="ic-val ${g.key}" x="${r1(x0 + gw / 2)}" y="${r1(y(v) - 4)}" text-anchor="middle">${v}</text>`);
     });
   });

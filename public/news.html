@@ -90,16 +90,18 @@
     <section class="panel inc-panel" aria-labelledby="trend-title">
       <header><h2 id="trend-title">주별 추이</h2><p>같은 주끼리 위아래로 맞춰 봄. 흐린 표시(*)는 집계 중인 이번 주</p></header>
       <p class="inc-legend" id="idx-legend"></p>
-      <h3 class="inc-sub" id="idx-title">피해 규모(강도 지수, 0~100)<span>공개된 유출 규모와 금전 피해 기준</span></h3>
+      <h3 class="inc-sub" id="idx-title">피해 규모(강도 지수, 0~100)<span>확인된 유출 규모와 금전 피해 기준. 조사 마감 이후 수치가 없는 주는 비움</span></h3>
       <div class="inc-chart" id="idx-chart"></div>
       <div class="inc-count-tools">
         <h3 class="inc-sub" id="cnt-title">사고 건수</h3>
         <div class="seg-switch" id="inc-count-mode" role="group" aria-label="사고 건수 범위">
-          <button type="button" data-count-mode="confirmed" aria-pressed="true">확인 집계</button>
+          <button type="button" data-count-mode="both" aria-pressed="true">함께 보기</button>
+          <button type="button" data-count-mode="confirmed" aria-pressed="false">확인 집계</button>
           <button type="button" data-count-mode="candidates" aria-pressed="false">보도 후보</button>
         </div>
       </div>
       <p class="inc-count-note" id="cnt-note"></p>
+      <p class="inc-legend" id="cnt-legend" hidden></p>
       <div class="inc-chart" id="cnt-chart"></div>
       <details class="inc-method">
         <summary>계산 방법</summary>
