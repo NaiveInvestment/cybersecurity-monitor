@@ -3,14 +3,16 @@ import { mkdtempSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pushOrphan } from "../src/git-orphan.mjs";
+import { addReleaseReviews } from "../src/kind-release-notices.mjs";
 import { KIND_WARNINGS, marketDay } from "../src/market-warnings.mjs";
 import { collectMarketWarningNotices, noticeBranch, noticeFile, noticeWindow } from "../src/market-warning-notices.mjs";
-import { ROOT } from "../src/universe.mjs";
+import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
 const now = Date.now();
 const date = marketDay(now);
 const { official, errors } = await collectMarketWarningNotices(date);
 if (Object.keys(errors).length) throw new Error(`Incomplete KIND response: ${JSON.stringify(errors)}`);
+const reviews = await addReleaseReviews(official, loadTrackedUniverse().stocks.filter(stock => stock.kind === "KR"), date);
 if (marketDay(Date.now()) !== date) throw new Error("KIND lookup crossed the KST date boundary");
 
 process.chdir(ROOT);
@@ -30,7 +32,7 @@ try {
     window: noticeWindow(date), official,
   }));
   const commit = pushOrphan(noticeBranch, [{ path, name: noticeFile }], "Refresh public KRX market-warning notices");
-  console.log(`Published three KIND lists: ${date}, ${commit.slice(0, 8)}`);
+  console.log(`Published three KIND lists: ${date}, ${commit.slice(0, 8)}, ${reviews} release reviews`);
 } finally {
   rmSync(path, { force: true });
   rmdirSync(staging);

@@ -421,6 +421,50 @@ function priceTable(prices, intraday, pending) {
 }
 
 const kindLink = "https://kind.krx.co.kr/investwarn/investattentwarnrisky.do?method=investattentwarnriskyMain";
+const releaseSource = /^https:\/\/kind\.krx\.co\.kr\/external\//;
+
+export function warningSchedule(notice, recentRelease, today) {
+  const fields = [];
+  const add = (label, date, text = null) => fields.push({ label, date, text });
+  if (notice?.level === "attention") {
+    add("지정 기간", notice.effective, "1거래일");
+    if (recentRelease?.released === notice.effective) add("확정 해제일", recentRelease.released, levels[recentRelease.level]);
+    return { fields };
+  }
+  if (!notice) {
+    if (recentRelease) add("최근 해제일", recentRelease.released, levels[recentRelease.level]);
+    return { fields };
+  }
+  add("지정일", notice.effective);
+  if (notice.released) {
+    add("확정 해제일", notice.released);
+    return { fields };
+  }
+  const review = notice.releaseReview;
+  const source = releaseSource.test(review?.source || "") ? review.source : null;
+  if (!review?.date || !source) {
+    add("해제일", null, "공시 대기");
+    return { fields };
+  }
+  add("최초 해제 판단일", review.date);
+  if (review.firstPossible && review.date >= today) {
+    add("해제 가능일", review.firstPossible);
+    return { fields, source, note: "판단일 종가 기준. 요건 미충족 시 순연, 거래정지 시 일정 변경." };
+  }
+  add("해제일", null, "공시 대기");
+  return { fields, source, note: review.date < today ? "최초 판단일이 지났습니다." : "" };
+}
+
+function renderWarningSchedule(notice, recentRelease, today) {
+  const { fields, source, note } = warningSchedule(notice, recentRelease, today);
+  if (!fields.length) return "";
+  const rows = fields.map(({ label, date, text }) => `
+    <div><dt>${esc(label)}</dt><dd>${date ? `<time datetime="${esc(date)}">${esc(date)}</time>` : ""}
+      ${text ? `<span>${esc(text)}</span>` : ""}</dd></div>`).join("");
+  return `<dl class="warning-dates">${rows}</dl>${source || note ? `
+    <div class="warning-date-note">${note ? `<p>${esc(note)}</p>` : ""}
+      ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">지정 공시 원문 ↗</a>` : ""}</div>` : ""}`;
+}
 
 export function bindMarketWarnings(dialog) {
   dialog.querySelector("[data-warning-close]").addEventListener("click", () => dialog.close());
@@ -465,8 +509,11 @@ export function showMarketWarnings(dialog, feed, stock, quote, indexQuote, short
   const checked = Number.isFinite(checkedAt) ? `${dateLabel(localDay(checkedAt))} ${timeLabel.format(checkedAt).slice(0, 5)} 조회` : "공시 조회";
   dialog.querySelector(".warning-detail").innerHTML = `
     <div class="warning-official${visible && first ? ` is-${first.level}` : ""}">
-      <div><span>KRX 공식 시장경보</span><strong>${esc(officialStatus)}</strong></div>
-      <a href="${kindLink}" target="_blank" rel="noopener noreferrer">${checked} ↗</a>
+      <div class="warning-official-head">
+        <div><span>KRX 공식 시장경보</span><strong>${esc(officialStatus)}</strong></div>
+        <a href="${kindLink}" target="_blank" rel="noopener noreferrer">${checked} ↗</a>
+      </div>
+      ${visible ? renderWarningSchedule(first, official?.complete ? official.recentRelease : null, localDay(Date.now())) : ""}
     </div>
     <div class="warning-signal"></div>
     <div class="warning-overview"></div>

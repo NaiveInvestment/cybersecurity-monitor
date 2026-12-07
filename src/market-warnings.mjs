@@ -93,6 +93,8 @@ export function officialForStock(stock, results, today, sessions, tracked = {}) 
     .sort((a, b) => severity[b.level] - severity[a.level] || compareDate(a, b));
   const upcoming = rows.filter(row => row.effective > today).sort((a, b) =>
     a.effective.localeCompare(b.effective) || severity[b.level] - severity[a.level]);
+  const recentRelease = rows.filter(row => row.released && row.released <= today && row.released >= addDays(today, -30))
+    .sort((a, b) => b.released.localeCompare(a.released) || severity[b.level] - severity[a.level])[0];
   const recentSessions = new Set(sessions.slice(-15));
   const attentionHistory = results.attention && recentSessions.size === 15 ? rows.filter(row =>
     row.level === "attention" && recentSessions.has(row.effective)).sort(compareDate) : null;
@@ -111,7 +113,7 @@ export function officialForStock(stock, results, today, sessions, tracked = {}) 
     monitoring = { effective: n.effective, end: terms.end, rules };
     break;
   }
-  return { active, upcoming, attentionHistory, ...(monitoring ? { monitoring } : {}),
+  return { active, upcoming, attentionHistory, ...(recentRelease ? { recentRelease } : {}), ...(monitoring ? { monitoring } : {}),
     complete: !unresolved && Object.keys(kinds).every(level => results[level] != null) };
 }
 

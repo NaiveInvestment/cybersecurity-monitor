@@ -71,7 +71,11 @@ jobs:
       - name: Build snapshot
         run: node scripts/build-data.mjs --prev state/snapshot.json
       - name: Refresh KRX market warning data
-        run: node scripts/build-market-warnings.mjs
+        run: |
+          if git fetch --depth=1 origin market-warning-notices; then
+            git show FETCH_HEAD:notices.json > state/market-warning-notices.json || rm -f state/market-warning-notices.json
+          fi
+          node scripts/build-market-warnings.mjs --notices state/market-warning-notices.json
       - name: Refresh KRX net short balances
         run: node scripts/build-short-balance.mjs --prev state/short-balance.json
       - name: Restore domestic financials

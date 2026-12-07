@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, officialForStock, parseKindWarningPage, priceChecks } from "../src/market-warnings.mjs";
 import { noticeUrl, noticeWindow, resolveMarketWarningNotices, warningLevels } from "../src/market-warning-notices.mjs";
-import { kosdaqPriceLevel, compactMarketWarning, marketWarningBadge, nextWarningPrice, shortHeatView, warningActions, warningPriceView } from "../public/lib/market-warnings.js";
+import { addReleaseReviews, parseReleaseReview, releaseReviewFor } from "../src/kind-release-notices.mjs";
+import { kosdaqPriceLevel, compactMarketWarning, marketWarningBadge, nextWarningPrice, shortHeatView, warningActions, warningPriceView, warningSchedule } from "../public/lib/market-warnings.js";
 import { parseRegularBars, shortHeatMetrics } from "../src/short-heat.mjs";
 
 const today = "2026-11-27";
@@ -53,6 +54,12 @@ test("KIND HTTP 403 falls back only to verified, fresh notice lists for the same
   });
   assert.equal(requestedBackup, false);
   assert.deepEqual(direct.errors, {});
+  const checkedOut = await resolveMarketWarningNotices(today, now, async (url, options) => {
+    requestedBackup ||= url === noticeUrl;
+    return request(null)(url, options);
+  }, backup);
+  assert.equal(requestedBackup, false);
+  assert.deepEqual(checkedOut.fallbackLevels, warningLevels);
 });
 
 test("reads KIND exact row count and distinguishes an empty list from a broken response", () => {
@@ -75,6 +82,7 @@ test("official designations are effective-dated and exclude preferred shares and
   }, today, dates);
   assert.deepEqual(official.active, [caution]);
   assert.deepEqual(official.upcoming, [future]);
+  assert.equal(official.recentRelease.released, today);
   assert.deepEqual(official.attentionHistory, [caution]);
   assert.equal(official.complete, true);
   assert.equal(officialForStock(stock, { attention: { rows: [] } }, today, []).attentionHistory, null);
@@ -86,6 +94,66 @@ test("official designations are effective-dated and exclude preferred shares and
   assert.equal(marketWarningBadge(feed, stock.code, now + 24 * 3600000).label, "공시 미확인");
   assert.equal(marketWarningBadge({ ...feed, officialCheckedAt: new Date(now - 13 * 3600000).toISOString() },
     stock.code, now).label, "공시 미확인");
+});
+
+test("KIND release review uses the matching designation date and next trading session", () => {
+  const source = "https://kind.krx.co.kr/external/2026/12/04/000795/20261204001907/70804.htm";
+  const target = row("warning", "2026-12-07");
+  const html = "<p>2. 지정일 | 2026년 12월 07일</p><p>5. 해제요건 | 그 다음 날에 해제됨</p>" +
+    "<p>*투자경고종목 해제여부의 최초 판단일은 12월 18일(예정)이며</p>";
+  const review = parseReleaseReview(html, target, source);
+  assert.deepEqual(review, { date: "2026-12-18", source, nextSession: true });
+  assert.equal(parseReleaseReview(html, { ...target, effective: "2026-12-08" }, source), null);
+  assert.equal(parseReleaseReview(html.replace("18일", "32일"), target, source), null);
+  assert.equal(parseReleaseReview(html, target, "https://example.com/warning"), null);
+  assert.equal(parseReleaseReview(html.replace("12월 07일", "12월 29일").replace("12월 18일", "01월 12일")
+    .replaceAll("투자경고", "투자위험"), row("danger", "2026-12-29"), source).date, "2027-01-12");
+  const withReview = { ...target, releaseReview: review };
+  assert.deepEqual(releaseReviewFor(withReview, ["2026-12-18", "2026-12-21"], "2026-12-07"),
+    { date: "2026-12-18", source, firstPossible: "2026-12-21" });
+  assert.equal(releaseReviewFor(withReview, ["2026-12-18", "2026-12-21"], "2026-12-19").firstPossible, null);
+  assert.equal(releaseReviewFor(withReview, ["2026-12-21"], "2026-12-07").firstPossible, null);
+});
+
+test("the schedule prioritizes confirmed releases and labels estimates and one-session cautions", () => {
+  const active = row("warning", "2026-12-07");
+  const review = { date: "2026-12-18", firstPossible: "2026-12-21",
+    source: "https://kind.krx.co.kr/external/2026/12/04/000795/20261204001907/70804.htm" };
+  const scheduled = { ...active, releaseReview: review };
+  assert.deepEqual(warningSchedule(scheduled, null, "2026-12-07").fields.map(f => [f.label, f.date]), [
+    ["지정일", "2026-12-07"], ["최초 해제 판단일", "2026-12-18"], ["해제 가능일", "2026-12-21"],
+  ]);
+  assert.deepEqual(warningSchedule({ ...scheduled, released: "2026-12-22" }, null, "2026-12-07").fields.at(-1),
+    { label: "확정 해제일", date: "2026-12-22", text: null });
+  assert.equal(warningSchedule(scheduled, null, "2026-12-19").fields.at(-1).text, "공시 대기");
+  assert.equal(warningSchedule(active, null, "2026-12-07").fields.at(-1).text, "공시 대기");
+  assert.equal(warningSchedule(row("attention", today), null, today).fields[0].text, "1거래일");
+  assert.deepEqual(warningSchedule(row("attention", today), { ...active, released: today }, today).fields.at(-1),
+    { label: "확정 해제일", date: today, text: "투자경고" });
+  assert.equal(warningSchedule(null, { ...active, released: "2026-12-22" }, "2026-12-22").fields[0].label, "최근 해제일");
+});
+
+test("an unresolved KIND correction suppresses an older original date", async () => {
+  const original = "20261126000001";
+  const correction = "20261127000002";
+  const listing = `<a onclick="openDisclsViewer('${correction}','')">[정정] 투자경고종목 지정</a>
+    <a onclick="openDisclsViewer('${original}','')">투자경고종목 지정</a>`;
+  const notice = row("warning", today);
+  const official = { warning: { rows: [notice] } };
+  const visited = [];
+  const request = async url => {
+    visited.push(url);
+    if (url.includes("searchdisclosurebycorp")) return new Response(listing);
+    if (url.includes(`acptno=${correction}`)) {
+      return new Response(`<h1>안랩 (053800)</h1><option value='${correction}|Y' selected>정정</option>`);
+    }
+    if (url.includes(`docNo=${correction}`)) {
+      return new Response(`parent.setPath('', 'https://kind.krx.co.kr/external/2026/11/27/000002/${correction}/70804.htm')`);
+    }
+    return new Response("2. 지정일 2026년 11월 27일. 해제 세부 요건 정정");
+  };
+  assert.equal(await addReleaseReviews(official, [stock], today, request), 0);
+  assert.equal(visited.some(url => url.includes(original)), false);
 });
 
 test("close selection, windows, equality and 15-day index multiplier", () => {

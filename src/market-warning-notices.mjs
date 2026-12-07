@@ -38,14 +38,15 @@ function validBackup(backup, date, now) {
         (row.released === null || day(row.released))));
 }
 
-export async function resolveMarketWarningNotices(date, now, request = fetch) {
+export async function resolveMarketWarningNotices(date, now, request = fetch, checkedOutBackup = null) {
   const { official, errors } = await collectMarketWarningNotices(date, request);
   const missing = warningLevels.filter(level => errors[level]);
   const direct = { official, errors, officialCheckedAt: new Date(now).toISOString(), fallbackLevels: [] };
   if (!missing.length) return direct;
 
-  const backup = await request(noticeUrl, { signal: AbortSignal.timeout(8000) })
-    .then(res => res.ok ? res.json() : null).catch(() => null);
+  const backup = validBackup(checkedOutBackup, date, now) ? checkedOutBackup :
+    await request(noticeUrl, { signal: AbortSignal.timeout(8000) })
+      .then(res => res.ok ? res.json() : null).catch(() => null);
   if (!validBackup(backup, date, now)) return direct;
   for (const level of missing) {
     official[level] = backup.official[level];

@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fetchDaily, fetchIndexRealtime, getJson, mapLimit } from "../src/naver.mjs";
 import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
 import { noticeWindow, resolveMarketWarningNotices } from "../src/market-warning-notices.mjs";
+import { addReleaseReviews, releaseReviewFor } from "../src/kind-release-notices.mjs";
 import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
 const args = process.argv.slice(2);
@@ -14,11 +15,17 @@ function option(name) {
 }
 const outDir = option("--out") || join(ROOT, "_site", "data");
 const evidence = option("--evidence");
+const backupPath = option("--notices");
 const now = Date.now();
 const today = marketDay(now);
 const compact = day => day.replaceAll("-", "");
 const range = { start: compact(addDays(today, -400)), end: compact(addDays(today, 1)), attempts: 2 };
 const stocks = loadTrackedUniverse().stocks.filter(stock => stock.kind === "KR");
+let backup = null;
+if (backupPath) {
+  try { backup = JSON.parse(readFileSync(backupPath, "utf8")); }
+  catch { console.warn("KIND 브랜치 수집본을 읽지 못함"); }
+}
 
 function save(path, data) {
   mkdirSync(dirname(path), { recursive: true });
@@ -38,10 +45,11 @@ const [indices, histories, marketQuotes, statusChecks, notices] = await Promise.
     if (basic?.itemCode !== stock.code || !basic.stockName) throw new Error("종목 현황 확인 필요");
     return basic.marketAlertType?.text || "";
   }),
-  resolveMarketWarningNotices(today, now),
+  resolveMarketWarningNotices(today, now, fetch, backup),
 ]);
 const byMarket = Object.fromEntries(indices);
 const { official, errors, officialCheckedAt, fallbackLevels } = notices;
+if (fallbackLevels.length < 3) await addReleaseReviews(official, stocks, today);
 
 // The overnight build also prepares the next KRX session before its first quote.
 const calendarScript = [
@@ -71,6 +79,9 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const latest = permittedDates.at(-1);
   const nextReady = next && sessions[sessions.indexOf(next) - 1] === latest;
   const designation = officialForStock(stock, official, today, calendar);
+  for (const key of ["active", "upcoming"]) {
+    designation[key] = designation[key].map(row => ({ ...row, releaseReview: releaseReviewFor(row, sessions, today) }));
+  }
   const crossCheck = statusChecks[index];
   const names = { attention: "투자주의", warning: "투자경고", danger: "투자위험" };
   const currentLevels = designation.active.map(n => names[n.level]);

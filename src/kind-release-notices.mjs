@@ -1,0 +1,90 @@
+import { officialForStock } from "./market-warnings.mjs";
+import { mapLimit } from "./naver.mjs";
+import { stripTags } from "./news.mjs";
+
+const kind = "https://kind.krx.co.kr";
+const search = kind + "/disclosure/searchdisclosurebycorp.do";
+const viewer = kind + "/common/disclsviewer.do";
+const title = { warning: "투자경고", danger: "투자위험" };
+const sourcePattern = /^https:\/\/kind\.krx\.co\.kr\/external\/\d{4}\/\d{2}\/\d{2}\/\d{6}\/\d{14}\/\d{5}\.htm$/;
+const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+const pad = number => String(number).padStart(2, "0");
+
+export function parseReleaseReview(html, notice, source) {
+  const text = stripTags(html).replace(/\|/g, " ").replace(/\s+/g, " ");
+  const designated = /(?:^|\s)지정일\s+(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/.exec(text);
+  if (!designated || `${designated[1]}-${pad(designated[2])}-${pad(designated[3])}` !== notice.effective) return null;
+  const review = new RegExp(`${title[notice.level]}종목\\s*해제\\s*여부의\\s*최초\\s*판단일은\\s*(?:(\\d{4})년\\s*)?(\\d{1,2})월\\s*(\\d{1,2})일`).exec(text);
+  if (!review || !sourcePattern.test(source)) return null;
+  const [year, month, day] = [review[1] || notice.effective.slice(0, 4), pad(review[2]), pad(review[3])];
+  const sameYear = `${year}-${month}-${day}`;
+  const date = !review[1] && sameYear < notice.effective ? `${Number(year) + 1}-${month}-${day}` : sameYear;
+  const parsed = Date.parse(date);
+  if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== date ||
+      parsed - Date.parse(notice.effective) < 0 || parsed - Date.parse(notice.effective) > 90 * 86400000) return null;
+  const criteria = text.slice(text.indexOf("해제요건"), review.index);
+  return { date, source, nextSession: /그\s*다음\s*(?:매매거래일|거래일|날)에\s*(?:지정\s*)?해제/.test(criteria) };
+}
+
+async function kindText(request, url, options = {}) {
+  const response = await request(url, { ...options, signal: AbortSignal.timeout(6500),
+    headers: { Referer: search + "?method=searchDisclosureByCorpMain", "X-Requested-With": "XMLHttpRequest" } });
+  if (!response.ok) throw new Error(`KIND HTTP ${response.status}`);
+  return response.text();
+}
+
+async function findReleaseReview(request, stock, notice, today) {
+  const html = await kindText(request, search, { method: "POST", body: new URLSearchParams({
+    method: "searchDisclosureByCorpSub", forward: "searchdisclosurebycorp_sub",
+    searchCorpName: notice.name, searchCodeType: "char", repIsuSrtCd: `A${stock.code}`,
+    fromDate: notice.announced, toDate: today, reportNm: `${title[notice.level]}종목`,
+    currentPageSize: "100", pageIndex: "1", orderIndex: "1",
+  }) });
+  const expected = new RegExp(`^(?:\\[정정\\])?${title[notice.level]}종목(?:재)?지정$`);
+  for (const [, id, label] of html.matchAll(/openDisclsViewer\(\s*['"](\d{14})['"]\s*,[^)]*\)[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const name = stripTags(label).replace(/\s+/g, "");
+    if (!expected.test(name)) continue;
+    const corrected = name.startsWith("[정정]");
+    const page = await kindText(request, `${viewer}?acptno=${id}&docno=&method=search&viewerhost=`);
+    const identity = /<h1\b[^>]*>[\s\S]*?\(([0-9A-Z]{6})\)\s*<\/h1>/i.exec(page);
+    if (identity?.[1] !== stock.code) continue;
+    const doc = /value=['"](\d{14})\|Y['"]\s*selected/i.exec(page)?.[1];
+    if (!doc) {
+      if (corrected) return null;
+      continue;
+    }
+    const path = await kindText(request, `${viewer}?method=searchContents&docNo=${doc}`);
+    const source = /parent\.setPath\(\s*['"][^'"]*['"]\s*,\s*['"]([^'"]+)['"]/.exec(path)?.[1];
+    if (!sourcePattern.test(source || "")) {
+      if (corrected) return null;
+      continue;
+    }
+    const detail = parseReleaseReview(await kindText(request, source), notice, source);
+    if (detail || corrected) return detail;
+  }
+  return null;
+}
+
+export async function addReleaseReviews(official, stocks, today, request = fetch) {
+  const eligible = new Map();
+  for (const stock of stocks) {
+    const { active, upcoming } = officialForStock(stock, official, today, []);
+    for (const row of [...active, ...upcoming]) {
+      if (!(row.level in title) || row.released || row.releaseReview || !isoDay.test(row.announced)) continue;
+      eligible.set(row, stock);
+    }
+  }
+  await mapLimit([...eligible], 3, async ([row, stock]) => {
+    const review = await findReleaseReview(request, stock, row, today);
+    if (review) row.releaseReview = review;
+  });
+  return [...eligible.keys()].filter(row => row.releaseReview).length;
+}
+
+export function releaseReviewFor(row, sessions, today) {
+  const review = row.releaseReview;
+  if (!review || !isoDay.test(review.date) || !sourcePattern.test(review.source)) return null;
+  const firstPossible = review.nextSession === true && review.date >= today && sessions.includes(review.date)
+    ? sessions.find(day => day > review.date) ?? null : null;
+  return { date: review.date, source: review.source, firstPossible };
+}
