@@ -449,7 +449,7 @@ export function warningSchedule(notice, recentRelease, today) {
   add("최초 해제 판단일", review.date);
   if (review.firstPossible && review.date >= today) {
     add("해제 가능일", review.firstPossible);
-    return { fields, source, note: "판단일 종가 기준. 요건 미충족 시 순연, 거래정지 시 일정 변경." };
+    return { fields, source, note: "종가로 판단. 미충족 시 순연, 거래정지 시 변경." };
   }
   add("해제일", null, "공시 대기");
   return { fields, source, note: review.date < today ? "최초 판단일이 지났습니다." : "" };

@@ -181,7 +181,7 @@ main { padding: 12px 18px 28px; }
 .warning-dates time { white-space:nowrap; }
 .warning-dates dd span { display:block; }
 .warning-date-note { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin-top:6px; font-size:12px; }
-.warning-date-note p { color:var(--muted); }
+.warning-date-note p { color:var(--muted); word-break:keep-all; }
 .warning-overview {
   border:1px solid var(--line-strong); border-radius:var(--radius); overflow:hidden;
 }
