@@ -136,7 +136,7 @@ function noticeLabel(row) {
 }
 
 export function validOfficial(feed, now = Date.now()) {
-  const age = now - Date.parse(feed?.checkedAt);
+  const age = now - Date.parse(feed?.officialCheckedAt ?? feed?.checkedAt);
   return age >= -60000 && age <= 12 * 3600000 && feed.officialDate === localDay(now);
 }
 
@@ -461,7 +461,7 @@ export function showMarketWarnings(dialog, feed, stock, quote, indexQuote, short
     "최근 투자주의 이력 확인 대기";
   const head = dialog.querySelector("h2");
   head.textContent = `${stock.name} 시장경보`;
-  const checkedAt = Date.parse(feed?.checkedAt);
+  const checkedAt = Date.parse(feed?.officialCheckedAt ?? feed?.checkedAt);
   const checked = Number.isFinite(checkedAt) ? `${dateLabel(localDay(checkedAt))} ${timeLabel.format(checkedAt).slice(0, 5)} 조회` : "공시 조회";
   dialog.querySelector(".warning-detail").innerHTML = `
     <div class="warning-official${visible && first ? ` is-${first.level}` : ""}">

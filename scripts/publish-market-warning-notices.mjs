@@ -1,0 +1,37 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pushOrphan } from "../src/git-orphan.mjs";
+import { KIND_WARNINGS, marketDay } from "../src/market-warnings.mjs";
+import { collectMarketWarningNotices, noticeBranch, noticeFile, noticeWindow } from "../src/market-warning-notices.mjs";
+import { ROOT } from "../src/universe.mjs";
+
+const now = Date.now();
+const date = marketDay(now);
+const { official, errors } = await collectMarketWarningNotices(date);
+if (Object.keys(errors).length) throw new Error(`Incomplete KIND response: ${JSON.stringify(errors)}`);
+if (marketDay(Date.now()) !== date) throw new Error("KIND lookup crossed the KST date boundary");
+
+process.chdir(ROOT);
+const gitDir = execFileSync("git", ["rev-parse", "--git-dir"], { encoding: "utf8", windowsHide: true }).trim();
+if (gitDir !== ".git") throw new Error("Publish KIND notices from the primary checkout");
+Object.assign(process.env, {
+  GIT_AUTHOR_NAME: "NaiveInvestment", GIT_COMMITTER_NAME: "NaiveInvestment",
+  GIT_AUTHOR_EMAIL: "NaiveInvestment@users.noreply.github.com",
+  GIT_COMMITTER_EMAIL: "NaiveInvestment@users.noreply.github.com",
+  GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "Never",
+});
+const staging = mkdtempSync(join(tmpdir(), "market-warning-notices-"));
+const path = join(staging, noticeFile);
+try {
+  writeFileSync(path, JSON.stringify({
+    date, checkedAt: new Date(now).toISOString(), source: KIND_WARNINGS,
+    window: noticeWindow(date), official,
+  }));
+  const commit = pushOrphan(noticeBranch, [{ path, name: noticeFile }], "Refresh public KRX market-warning notices");
+  console.log(`Published three KIND lists: ${date}, ${commit.slice(0, 8)}`);
+} finally {
+  rmSync(path, { force: true });
+  rmdirSync(staging);
+}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, intradayPriceBases, lastClosedDate, officialForStock, parseKindWarningPage, priceChecks } from "../src/market-warnings.mjs";
+import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, officialForStock, parseKindWarningPage, priceChecks } from "../src/market-warnings.mjs";
+import { noticeUrl, noticeWindow, resolveMarketWarningNotices, warningLevels } from "../src/market-warning-notices.mjs";
 import { kosdaqPriceLevel, compactMarketWarning, marketWarningBadge, nextWarningPrice, shortHeatView, warningActions, warningPriceView } from "../public/lib/market-warnings.js";
 import { parseRegularBars, shortHeatMetrics } from "../src/short-heat.mjs";
 
@@ -11,6 +12,47 @@ const check = (data, id) => data.checks.find(item => item.id === id);
 const stock = { code: "053800", name: "안랩" };
 const row = (level, effective, released = null, name = stock.name, reason = null) => ({
   code: "05380", name, level, effective, announced: addDays(effective, -1), released, reason,
+});
+
+test("KIND HTTP 403 falls back only to verified, fresh notice lists for the same Korean date", async () => {
+  const backup = {
+    date: today, checkedAt: new Date(now - 600000).toISOString(), source: KIND_WARNINGS, window: noticeWindow(today),
+    official: { attention: { rows: [] }, warning: { rows: [row("warning", today)] }, danger: { rows: [] } },
+  };
+  const request = (data, direct = []) => async (url, options) => {
+    if (url === noticeUrl) return data ? Response.json(data) : new Response(null, { status: 503 });
+    const level = warningLevels[Number(options.body.get("menuIndex")) - 1];
+    return direct.includes(level)
+      ? new Response("<tbody><tr><td>빈 목록</td></tr></tbody>전체 <em>0</em>건 : <strong>1</strong>/1")
+      : new Response(null, { status: 403 });
+  };
+  const resolve = (data, direct) => resolveMarketWarningNotices(today, now, request(data, direct));
+  const restored = await resolve(backup);
+  assert.deepEqual(restored.fallbackLevels, warningLevels);
+  assert.deepEqual(restored.errors, {});
+  assert.equal(restored.officialCheckedAt, backup.checkedAt);
+  const designation = officialForStock(stock, restored.official, today, dates);
+  assert.equal(designation.complete, true);
+  assert.equal(designation.active[0].level, "warning");
+  const partial = await resolve(backup, ["warning"]);
+  assert.deepEqual(partial.fallbackLevels, ["attention", "danger"]);
+  assert.deepEqual(partial.official.warning.rows, []);
+  for (const invalid of [null, { ...backup, date: addDays(today, -1) },
+    { ...backup, checkedAt: new Date(now - 5 * 3600000).toISOString() },
+    { ...backup, window: { ...backup.window, longFrom: today } },
+    { ...backup, official: { ...backup.official, warning: null } }]) {
+    const result = await resolve(invalid);
+    assert.deepEqual(result.fallbackLevels, []);
+    assert.deepEqual(result.errors, { attention: "HTTP 403", warning: "HTTP 403", danger: "HTTP 403" });
+    assert.equal(officialForStock(stock, result.official, today, dates).complete, false);
+  }
+  let requestedBackup = false;
+  const direct = await resolveMarketWarningNotices(today, now, async (url, options) => {
+    requestedBackup ||= url === noticeUrl;
+    return request(backup, warningLevels)(url, options);
+  });
+  assert.equal(requestedBackup, false);
+  assert.deepEqual(direct.errors, {});
 });
 
 test("reads KIND exact row count and distinguishes an empty list from a broken response", () => {
@@ -42,6 +84,8 @@ test("official designations are effective-dated and exclude preferred shares and
   assert.equal(marketWarningBadge(feed, stock.code, now).label, "투자주의 지정 중");
   assert.equal(marketWarningBadge(feed, stock.code, now).detail, "투자경고 지정 예정");
   assert.equal(marketWarningBadge(feed, stock.code, now + 24 * 3600000).label, "공시 미확인");
+  assert.equal(marketWarningBadge({ ...feed, officialCheckedAt: new Date(now - 13 * 3600000).toISOString() },
+    stock.code, now).label, "공시 미확인");
 });
 
 test("close selection, windows, equality and 15-day index multiplier", () => {

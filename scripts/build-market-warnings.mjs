@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fetchDaily, fetchIndexRealtime, getJson, mapLimit } from "../src/naver.mjs";
-import { addDays, fetchKindWarnings, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
+import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
+import { noticeWindow, resolveMarketWarningNotices } from "../src/market-warning-notices.mjs";
 import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
 const args = process.argv.slice(2);
@@ -17,7 +18,6 @@ const now = Date.now();
 const today = marketDay(now);
 const compact = day => day.replaceAll("-", "");
 const range = { start: compact(addDays(today, -400)), end: compact(addDays(today, 1)), attempts: 2 };
-const levels = ["attention", "warning", "danger"];
 const stocks = loadTrackedUniverse().stocks.filter(stock => stock.kind === "KR");
 
 function save(path, data) {
@@ -28,7 +28,7 @@ function save(path, data) {
 }
 
 const marketCodes = [...new Set(stocks.map(stock => stock.market))];
-const [indices, histories, marketQuotes, statusChecks] = await Promise.all([
+const [indices, histories, marketQuotes, statusChecks, notices] = await Promise.all([
   Promise.all(marketCodes.map(async code => [code,
     await fetchDaily("KR", code, { ...range, type: "index" }).catch(() => [])])),
   mapLimit(stocks, 7, stock => fetchDaily("KR", stock.code, range)),
@@ -38,20 +38,10 @@ const [indices, histories, marketQuotes, statusChecks] = await Promise.all([
     if (basic?.itemCode !== stock.code || !basic.stockName) throw new Error("종목 현황 확인 필요");
     return basic.marketAlertType?.text || "";
   }),
+  resolveMarketWarningNotices(today, now),
 ]);
 const byMarket = Object.fromEntries(indices);
-const from = addDays(today, -38);
-const until = addDays(today, 7);
-const longFrom = addDays(until, -364);
-const kindResponses = await Promise.allSettled(levels.map(level =>
-  fetchKindWarnings(level, level === "attention" ? from : longFrom, until)));
-const errors = {};
-const official = Object.fromEntries(levels.map((level, index) => {
-  const result = kindResponses[index];
-  if (result.status === "fulfilled") return [level, { rows: result.value }];
-  errors[level] = result.reason.message;
-  return [level, null];
-}));
+const { official, errors, officialCheckedAt, fallbackLevels } = notices;
 
 // The overnight build also prepares the next KRX session before its first quote.
 const calendarScript = [
@@ -93,10 +83,13 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
     prices: priceChecks(history, benchmark, cutoff),
     intraday: sessionBases(today), nextSession: nextReady ? sessionBases(next) : null }];
 }));
-const payload = { checkedAt: new Date(now).toISOString(), officialDate: today, source: KIND_WARNINGS, errors, stocks: rows };
+const payload = { checkedAt: new Date(now).toISOString(), officialDate: today, officialCheckedAt, source: KIND_WARNINGS,
+  errors, fallbackLevels, stocks: rows };
 save(join(outDir, "market-warnings.json"), payload);
+const { attention: from, longFrom, until } = noticeWindow(today);
 if (evidence) save(evidence, { payload, filters: { from, longFrom, until }, official, indices: byMarket,
   history: Object.fromEntries(stocks.map((stock, index) => [stock.id, histories[index].value || []])) });
 console.log(`시장경보: 공시 ${3 - Object.keys(errors).length}/3, 가격 비교 ${Object.values(rows)
   .filter(row => row.prices?.checks.some(check => check.result !== null)).length}/${stocks.length}`);
 if (Object.keys(errors).length) console.warn("KIND 확인 실패:", JSON.stringify(errors));
+if (fallbackLevels.length) console.log(`KIND 수집본 사용: ${fallbackLevels.join(", ")} (${officialCheckedAt})`);
