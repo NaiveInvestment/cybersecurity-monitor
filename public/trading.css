@@ -59,14 +59,20 @@
 #rank-count { font-variant-numeric:tabular-nums; }
 #rank .filter-empty { text-align:left; padding:14px 10px; color:var(--muted); }
 .rank-scroll { max-height:48vh; min-height:160px; }
-#rank { min-width:max-content; font-size:13px; }
+#rank { min-width:max-content; font-size:14px; }
 #rank th, #rank td { white-space:nowrap; padding:4px 8px; height:27px; border-bottom:1px solid var(--line); }
 #rank thead tr.groups th { top:0; height:22px; padding:2px 5px; text-align:center; background:var(--surface-2); }
 #rank thead tr.cols th { top:22px; background:var(--surface-2); height:27px; }
-#rank thead th button { position:relative; padding-inline-start:9px; font-size:12px; color:var(--muted); }
+#rank thead th button { position:relative; padding-inline-start:9px; font-size:13px; color:var(--muted); }
 #rank .cols th[aria-sort] button::before { position:absolute; inset-inline-start:0; top:50%; transform:translateY(-50%); font-size:9px; line-height:1; }
 #rank .cols th[aria-sort="ascending"] button::before { content:"▴"; }
 #rank .cols th[aria-sort="descending"] button::before { content:"▾"; }
+#rank .cols [data-key="name"], #rank tbody th { width:9em; }
+#rank tbody th button { max-width:9em; white-space:normal; overflow-wrap:anywhere; line-height:1.25; }
+@media (min-width:1200px) { #rank { font-size:15px; } }
+@media (min-width:1700px) { #rank { font-size:16px; } }
+#rank .cols [data-key="dd"], #rank [data-field="dd"] { box-sizing:border-box; width:70px; padding-inline:5px; }
+#rank .cols [data-key="dd"] button { text-align:right; line-height:1.12; }
 #rank th[aria-sort] button { color:var(--brand); }
 #rank .groups th, #rank [data-field="price"], #rank [data-field="w1"], #rank [data-field="current"], #rank [data-field="revTtm"],
 #rank .cols :is([data-key="price"],[data-key="w1"],[data-key="current"],[data-key="revTtm"]) { border-left:1px solid var(--line-strong); }

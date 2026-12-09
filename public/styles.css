@@ -474,6 +474,12 @@ body.app .table-wrap { max-height:none; height:auto; }
 .wide-financials .ttm-missing { text-align:center; }
 [data-universe="quantum"] .wide-financials :is(th,td).ttm-summary:not(.treasury) { padding-inline:8px; text-align:right; }
 [data-universe="quantum"] .wide-financials .ttm-value { width:auto; }
+@media (min-width:1200px) {
+  [data-universe="quantum"] .grid tbody :is(.ttm-summary, .drawdown, [data-return-strength]) { font-size:15px; }
+}
+@media (min-width:1700px) {
+  [data-universe="quantum"] .grid tbody :is(.ttm-summary, .drawdown, [data-return-strength]) { font-size:16px; }
+}
 .grid .treasury { min-width:57px; }
 .treasury-value { display:inline-block; min-width:6ch; text-align:right; }
 .treasury-value:hover, .treasury-value:focus-visible { color:var(--brand); text-decoration:underline; }

@@ -88,7 +88,7 @@ function header() {
   const h = columns().map(([key,label,m]) => {
     const active = sortKey===key && (!m || m===period);
     const sort = active ? ` aria-sort="${descending?"descending":"ascending"}"` : "";
-    return `<th scope="col" data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${label}</button></th>`;
+    return `<th scope="col" data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${key==="dd"?"52주 <br>고점 대비":label}</button></th>`;
   }).join("");
   const next = `<tr class="groups">${groups}</tr><tr class="cols">${h}</tr>`;
   if (el("rank-head").innerHTML !== next && headMarkup !== next) { el("rank-head").innerHTML = next; headMarkup = next; }
