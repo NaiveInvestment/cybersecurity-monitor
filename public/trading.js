@@ -30,8 +30,8 @@ try {
     if (typeof value === "string" && Number.isFinite(Number(value)) && Number(value) >= 0) input.value = value;
   }
 } catch {}
-function meetsFloor(wonValue, minimum) {
-  return !(minimum > 0) || (Number.isFinite(wonValue) && wonValue / 1e8 >= minimum);
+function meetsFloor(value, minimum) {
+  return !(minimum > 0) || (Number.isFinite(value) && value >= minimum);
 }
 
 function storeStocks(stocks) {
@@ -106,7 +106,7 @@ function renderRank() {
   const scoped = universe.filter(s => scope === "all" || (scope === "quantum" ? quantumIds : securityIds).has(s.id));
   const rows = scoped.map(s=>({code:s.id,name:s.name,market:tradeMarket(s,live,pre,filings.get(s.id)),
     windows:windows.get(s.id)})).filter(row =>
-      meetsFloor(val(row,"current",period), minAmount) && meetsFloor(row.market.cap,minCap));
+      meetsFloor(val(row,"current",period) / 1e8, minAmount) && meetsFloor(row.market.cap,minCap));
   const countLabel = rows.length + " / " + scoped.length + "종목";
   if (el("rank-count").textContent !== countLabel) el("rank-count").textContent = countLabel;
   const sortPeriod = ranges.some(([k])=>k===sortKey) ? period : null;
