@@ -1,0 +1,91 @@
+/* 해외 연결 탭. 색과 표면은 styles.css의 토큰을 그대로 쓴다. */
+.links-page .links-brand { color:var(--ink); font-size:16.5px; font-weight:800; letter-spacing:-.02em; white-space:nowrap; }
+.links-page .links-brand b { color:var(--brand); font-weight:700; }
+.links-page .top nav a { white-space:nowrap; }
+#links-main { max-width:1440px; margin:0 auto; padding:22px 24px 36px; }
+
+.links-head { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:10px 18px; }
+.links-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); line-height:1.2; letter-spacing:-.045em; }
+.links-head p { color:var(--muted); margin-top:5px; font-size:14px; }
+.links-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.links-controls .search { width:220px; }
+
+.links-rank { margin-top:14px; padding:12px 14px; background:var(--surface); border:1px solid var(--line-strong); border-radius:var(--radius); }
+.links-rank h2 { color:var(--ink); font-size:15px; letter-spacing:-.02em; }
+.links-rank h2 span { margin-left:6px; color:var(--muted); font-size:12px; font-weight:600; }
+#links-rank-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:6px; margin:10px 0 0; padding:0; list-style:none; }
+#links-rank-list button {
+  width:100%; min-height:38px; display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; gap:6px;
+  padding:5px 6px 5px 8px; text-align:left; color:var(--ink); background:var(--surface-2);
+  border:1px solid var(--line-strong); border-radius:4px;
+}
+#links-rank-list button:hover { border-color:var(--brand); }
+#links-rank-list button:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+#links-rank-list button.is-dim { opacity:.45; }
+.links-rank-no { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.links-rank-name { min-width:0; font-size:13.5px; font-weight:700; letter-spacing:-.02em; word-break:keep-all; }
+.links-rank-name small { margin-left:5px; color:var(--muted); font-size:11px; font-weight:600; }
+.links-rank-ret { min-width:62px; padding:3px 6px; border-radius:3px; text-align:right; }
+
+.links-filter { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:12px; font-size:13px; }
+.links-filter[hidden] { display:none; }
+.links-filter button { padding:4px 9px; border:1px solid var(--line-strong); border-radius:4px; color:var(--brand); font-size:12px; }
+.links-filter button:hover { background:var(--surface-2); }
+
+.links-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px; align-items:start; }
+.links-group {
+  min-width:0; padding:12px 14px 14px; background:var(--surface); border:1px solid var(--line-strong);
+  border-radius:var(--radius); scroll-margin-top:12px;
+}
+.links-group-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px 14px; }
+.links-group-head > div { min-width:0; }
+.links-group-head h2 { color:var(--ink); font-size:19px; line-height:1.3; letter-spacing:-.035em; }
+.links-group-head p { margin-top:2px; color:var(--muted); font-size:12.5px; line-height:1.45; word-break:keep-all; }
+.links-avg { display:flex; flex:none; gap:6px; margin:0; }
+.links-avg div { display:grid; justify-items:end; gap:2px; }
+.links-avg dt { color:var(--muted); font-size:11px; font-weight:600; white-space:nowrap; }
+.links-avg dd { min-width:64px; margin:0; padding:3px 7px; border-radius:3px; text-align:right; font-size:16px; }
+
+.links-cols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:10px; }
+.links-cols section { min-width:0; }
+.links-cols h3 { padding-bottom:4px; color:var(--ink); font-size:13px; border-bottom:1px solid var(--line-group); }
+.links-cols h3 span { margin-left:4px; color:var(--muted); font-size:11.5px; font-weight:600; }
+.links-table { width:100%; border-collapse:collapse; }
+.links-table th, .links-table td { padding:5px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+.links-table th { text-align:left; font-weight:400; }
+.links-table td { width:70px; padding-left:8px; text-align:right; }
+.links-name { color:var(--ink); font-size:13.5px; font-weight:700; letter-spacing:-.02em; }
+.links-code { margin-left:5px; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.links-desc { display:block; margin-top:1px; color:var(--muted); font-size:11.5px; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere; }
+.links-desc a { color:var(--brand); }
+.links-table tr.is-match th { box-shadow:inset 3px 0 0 var(--accent); padding-left:7px; }
+.links-table tr.is-match .links-name { color:var(--accent); }
+.links-ret { font-variant-numeric:tabular-nums; font-weight:700; white-space:nowrap; }
+.links-table td.links-ret { padding:5px 6px; }
+.links-page .return-cell {
+  background-color:color-mix(in srgb, var(--surface), var(--return-color) var(--return-strength));
+  color:var(--return-ink);
+}
+.links-none { padding:10px 0; color:var(--muted); font-size:12.5px; }
+.links-related { margin-top:6px; }
+.links-related summary { width:max-content; padding:3px 0; color:var(--brand); font-size:12px; font-weight:700; cursor:pointer; }
+.links-related .links-name { font-weight:600; }
+
+#links-main > .notes { margin-top:14px; }
+
+@media (max-width:1100px) {
+  .links-groups { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:640px) {
+  #links-main { padding:16px 12px 28px; }
+  .links-controls, .links-controls .search { width:100%; }
+  .links-controls .seg-switch { flex:none; }
+  .links-controls .search { flex:1 1 160px; }
+  #links-rank-list { grid-template-columns:minmax(0,1fr); gap:4px; }
+  #links-rank-list button { min-height:34px; padding:4px 6px 4px 8px; }
+  .links-group-head { flex-direction:column; }
+  .links-avg { width:100%; }
+  .links-avg div { flex:1; justify-items:start; }
+  .links-avg dd { text-align:left; }
+  .links-cols { grid-template-columns:minmax(0,1fr); gap:12px; }
+}

@@ -32,6 +32,11 @@ for (const file of ["positions.html", "positions.css", "positions.js", "data/pos
   check(existsSync(join(dir, file)), `밸류체인 파일 없음: ${file}`);
 }
 
+for (const file of ["links.html", "links.css", "links.js", "lib/links.js", "data/links.json"]) {
+  check(existsSync(join(dir, file)), "해외 연결 파일 누락 " + file);
+}
+check(read("index.html").includes('href="links.html"'), "해외 연결 메뉴 누락");
+
 if (args.includes("--public")) {
   for (const path of ["reports", "report-view.html", "report-view.js", "report-view.css", "data/position-library.json"]) {
     check(!existsSync(join(dir, path)), `공개 폴더에 로컬 자료 경로가 있음: ${path}`);

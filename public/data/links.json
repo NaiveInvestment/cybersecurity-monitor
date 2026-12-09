@@ -1,0 +1,256 @@
+{
+  "asOf": "2026-12-01",
+  "note": "해외 종목은 제품 기능별로, 국내 종목은 밸류체인의 주력 및 관련 기능별로 분류한다. 양자보안은 제품과 공시 근거로 별도 분류한다.",
+  "groups": [
+    {
+      "id": "quantum",
+      "label": "양자보안",
+      "desc": "양자컴퓨터에 대비한 암호 전환(PQC), 양자난수(QRNG), 양자암호 통신"
+    },
+    {
+      "id": "iam",
+      "label": "인증과 권한",
+      "desc": "로그인과 거래 때 본인 확인, 전자서명과 인증서, 계정별 권한"
+    },
+    {
+      "id": "endpoint",
+      "label": "단말과 서버",
+      "desc": "PC와 서버의 악성코드 차단, 이상 행동 감시와 격리(EDR)"
+    },
+    {
+      "id": "access",
+      "label": "기기 접속 통제",
+      "desc": "사내망과 업무 앱에 붙는 기기와 사용자의 접속 통제(NAC, 제로트러스트 접속)"
+    },
+    {
+      "id": "net",
+      "label": "네트워크 방어",
+      "desc": "방화벽, 침입 차단, DDoS 방어, 트래픽 분산"
+    },
+    {
+      "id": "web",
+      "label": "웹과 API",
+      "desc": "웹사이트와 API로 들어오는 비정상 요청 차단(웹 방화벽, CDN 보안)"
+    },
+    {
+      "id": "data",
+      "label": "문서와 데이터 보호",
+      "desc": "문서와 DB 암호화, 열람과 반출 통제, 백업과 랜섬웨어 복구"
+    },
+    {
+      "id": "content",
+      "label": "메일과 콘텐츠",
+      "desc": "메일, 웹 링크, 유해 사이트와 콘텐츠 차단"
+    },
+    {
+      "id": "soc",
+      "label": "탐지와 관제",
+      "desc": "보안 경보와 위협정보를 모아 사고 신호 탐지, 관제 운영"
+    },
+    {
+      "id": "exposure",
+      "label": "취약점 진단",
+      "desc": "노출된 시스템과 취약점을 찾아 고칠 순서 제시"
+    },
+    {
+      "id": "forensics",
+      "label": "사고 조사",
+      "desc": "기기와 기록을 분석해 피해 범위와 원인 확인, 수사 지원"
+    },
+    {
+      "id": "hardware",
+      "label": "보안칩과 차량보안",
+      "desc": "보안칩과 차량 소프트웨어의 암호화, 기기 인증"
+    },
+    {
+      "id": "services",
+      "label": "보안 구축과 SI",
+      "desc": "보안 시스템 구축, 컨설팅과 운영 대행"
+    },
+    {
+      "id": "transfer",
+      "label": "망연계",
+      "desc": "분리된 업무망과 인터넷망 사이의 승인된 자료 전송"
+    }
+  ],
+  "overseas": {
+    "PANW": [
+      "net",
+      "access",
+      "soc"
+    ],
+    "FTNT": [
+      "net"
+    ],
+    "CHKP": [
+      "net"
+    ],
+    "CRWD": [
+      "endpoint",
+      "soc"
+    ],
+    "NET": [
+      "web",
+      "access"
+    ],
+    "ZS": [
+      "access"
+    ],
+    "OKTA": [
+      "iam"
+    ],
+    "RBRK": [
+      "data"
+    ],
+    "FFIV": [
+      "web",
+      "net"
+    ],
+    "GEN": [
+      "endpoint"
+    ],
+    "AKAM": [
+      "web"
+    ],
+    "SAIL": [
+      "iam"
+    ],
+    "NTSK": [
+      "access"
+    ],
+    "S": [
+      "endpoint",
+      "soc"
+    ],
+    "CVLT": [
+      "data"
+    ],
+    "QLYS": [
+      "exposure"
+    ],
+    "VRNS": [
+      "data"
+    ],
+    "BB": [
+      "hardware"
+    ],
+    "TENB": [
+      "exposure"
+    ],
+    "CLBT": [
+      "forensics"
+    ],
+    "NTCT": [
+      "net"
+    ],
+    "ATEN": [
+      "net"
+    ],
+    "RDWR": [
+      "net",
+      "web"
+    ],
+    "RPD": [
+      "exposure",
+      "soc"
+    ],
+    "MITK": [
+      "iam"
+    ],
+    "OSPN": [
+      "iam"
+    ],
+    "CGNT": [
+      "forensics"
+    ],
+    "TLS": [
+      "services",
+      "iam"
+    ],
+    "ALLT": [
+      "net",
+      "content"
+    ],
+    "4704": [
+      "endpoint"
+    ],
+    "4417": [
+      "services"
+    ],
+    "4475": [
+      "iam"
+    ],
+    "2326": [
+      "content"
+    ],
+    "3692": [
+      "endpoint"
+    ],
+    "3040": [
+      "iam",
+      "access"
+    ],
+    "4493": [
+      "web"
+    ],
+    "LAES": [
+      "quantum",
+      "hardware"
+    ],
+    "BTQ": [
+      "quantum"
+    ],
+    "ARQQ": [
+      "quantum"
+    ],
+    "3788": [
+      "iam"
+    ]
+  },
+  "domesticTheme": {
+    "quantum": [
+      {
+        "id": "456010",
+        "product": "PUF 보안칩과 PQC 결합 보안 SoC",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001619"
+      },
+      {
+        "id": "356680",
+        "product": "QRNG 칩 장착 방화벽과 퀀텀 VPN",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001052"
+      },
+      {
+        "id": "054920",
+        "product": "PQC 탑재 VPN과 웹 보안",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000091"
+      },
+      {
+        "id": "232830",
+        "product": "AI 보안과 PQC 중심으로 사업 재편",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000953"
+      },
+      {
+        "id": "115500",
+        "product": "암호칩과 양자암호 통신 장비"
+      },
+      {
+        "id": "203650",
+        "tier": "related",
+        "product": "양자키 관리장비(QKMS)와 PQC, KISA 양자내성암호 시범전환 주관",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000829"
+      },
+      {
+        "id": "042510",
+        "tier": "related",
+        "product": "AI 보안과 PQC로 사업 영역 확대",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001256"
+      },
+      {
+        "id": "158430",
+        "tier": "related",
+        "product": "PQC를 신사업으로 추진",
+        "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001552"
+      }
+    ]
+  }
+}

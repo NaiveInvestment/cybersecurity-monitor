@@ -821,6 +821,67 @@
    "aliases": [
     "Cyber Security Cloud"
    ]
+  },
+  {
+   "symbol": "LAES",
+   "reuters": "LAES.O",
+   "name": "SEALSQ",
+   "nameEn": "SEALSQ",
+   "market": "NASDAQ",
+   "country": "CH",
+   "cur": "USD",
+   "seg": "embedded",
+   "desc": "보안 반도체, 양자내성암호 칩",
+   "aliases": [
+    "SEALSQ Corp"
+   ]
+  },
+  {
+   "symbol": "BTQ",
+   "reuters": "BTQ.O",
+   "name": "BTQ 테크놀로지스",
+   "nameEn": "BTQ Technologies",
+   "market": "NASDAQ",
+   "country": "CA",
+   "cur": "USD",
+   "seg": "identity",
+   "desc": "양자내성암호 기술",
+   "aliases": [
+    "BTQ Technologies"
+   ]
+  },
+  {
+   "symbol": "ARQQ",
+   "reuters": "ARQQ.O",
+   "name": "아르킷 퀀텀",
+   "nameEn": "Arqit Quantum",
+   "market": "NASDAQ",
+   "country": "GB",
+   "cur": "USD",
+   "seg": "network",
+   "desc": "양자 안전 암호 키 플랫폼",
+   "aliases": [
+    "Arqit"
+   ],
+   "finExclude": {
+    "2024-03": "네이버 분기 열에서 2024.03과 2024.09의 매출과 영업이익이 같아 한쪽이 복제값으로 의심됨. Arqit은 9월 결산 반기 보고라 열 간격도 반기임. 회사 공시로 확인하기 전까지 둘 다 제외(2026-12-01 종목 추가 때 빌드 경고로 발견)",
+    "2024-09": "네이버 분기 열에서 2024.03과 2024.09의 매출과 영업이익이 같아 한쪽이 복제값으로 의심됨. Arqit은 9월 결산 반기 보고라 열 간격도 반기임. 회사 공시로 확인하기 전까지 둘 다 제외(2026-12-01 종목 추가 때 빌드 경고로 발견)"
+   }
+  },
+  {
+   "symbol": "3788",
+   "reuters": "3788.T",
+   "name": "GMO 글로벌사인",
+   "nameEn": "GMO GlobalSign Holdings",
+   "market": "TSE",
+   "country": "JP",
+   "cur": "JPY",
+   "seg": "identity",
+   "desc": "전자인증서(PKI), 전자서명",
+   "aliases": [
+    "GlobalSign",
+    "GMO GlobalSign"
+   ]
   }
  ]
 }
