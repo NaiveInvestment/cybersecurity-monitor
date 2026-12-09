@@ -1,3 +1,4 @@
+import { stockDisplayName, stockSearchTerms } from "./lib/stock-label.js";
 import { esc, fmtKst, headlineLink as link, loadJson, initTheme } from "./common.js";
 import { statusTone } from "./lib/status.js";
 import { groupStories } from "./lib/issues.js";
@@ -27,7 +28,7 @@ const CATEGORY = { incident: "침해사고", policy: "정책", spending: "기업
 const params = new URLSearchParams(location.search);
 const state = { category: "all", region: params.get("r") === "GL" ? "GL" : "KR",
   period: 7, query: params.get("q") || "", shown: PAGE, focus: null };
-let cards = [], names = {}, segments = {}, news = { items: [] }, events = null;
+let cards = [], names = {}, searchNames = {}, segments = {}, news = { items: [] }, events = null;
 let searchResult = null, pulseArchive = null, flowItems = [], pulseRequest = 0;
 let flowArchiveStatus = {};
 let cardsAvailable = false, refreshing = false;
@@ -76,7 +77,7 @@ const kstDate = stamp => publicationDay(new Date(stamp).getTime());
 const inRegion = region => region === state.region;
 const matches = text => text.toLowerCase().includes(state.query.trim().toLowerCase());
 const mediaOnly = card => card.sources.every(source => source.kind === "media");
-const stockNames = ids => ids.map(id => names[id] || id).join(", ");
+const stockNames = ids => ids.map(id => searchNames[id] || id).join(", ");
 
 function filteredBriefs() {
   const cutoff = state.period ? kstDate(anchor() - state.period * 86400000) : "";
@@ -310,7 +311,10 @@ async function main() {
   const [cardFile, snapshot] = await Promise.all([loadJson("data/cards.json").catch(() => null), loadJson("data/snapshot.json").catch(() => null)]);
   cardsAvailable = !!cardFile;
   cards = cardFile?.cards || [];
-  names = Object.fromEntries((snapshot?.stocks || []).map(stock => [stock.id, stock.name]));
+  const stocks = snapshot?.stocks || [];
+  names = Object.fromEntries(stocks.map(stock => [stock.id, stockDisplayName(stock)]));
+  searchNames = Object.fromEntries(stocks.map(stock => [stock.id,
+    stockSearchTerms(stock).join(" ")]));
   segments = Object.fromEntries((snapshot?.segments || []).map(segment => [segment.id, segment.label]));
   bind();
   watchWire(items => { alerts = items; drawAlerts(); drawDay(); drawCases(); }, data => {

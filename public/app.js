@@ -1,3 +1,4 @@
+import { stockDisplayName, stockListing, stockSearchTerms } from "./lib/stock-label.js";
 import { stockScore, bindScores } from "./lib/stock-scores.js";
 // 종목 페이지: 스냅샷을 그리고, 배포본에서는 live 브랜치의 시세를 덧씌운다.
 import { capWeightedReturn, pct, valuation, mean } from "./lib/calc.js";
@@ -130,12 +131,14 @@ let GROUPS = [
 ];
 
 let COLUMNS = [
-  { key: "name", group: "id", label: "종목", cls: "name", sort: (s) => s.name,
+  { key: "name", group: "id", label: "종목", cls: "name", sort: stockDisplayName,
     cell: (s) => quantumPage && s.evidence
       ? { html: `<a class="stock" href="${esc(s.evidence)}" target="_blank" rel="noopener" title="${esc(s.desc)}" aria-label="${esc(s.name)}, ${esc(s.desc)}, 근거 보기">${esc(s.name)}</a>` }
-      : ({ html: `<span class="stock" title="${esc(s.name)}, ${esc(s.market)}, ${esc(s.desc)}">${esc(s.name)}</span>${s.kind === "GL" ? `<span class="code">${esc(s.id)}</span>` : ""}` }) },
+      : s.kind === "GL"
+        ? { cls: "overseas-name", html: `<span class="stock" lang="en" title="${esc(stockDisplayName(s))}, ${esc(s.name)}, ${esc(s.desc)}">${esc(stockDisplayName(s))}</span><span class="code">${esc(stockListing(s))}</span>` }
+        : { html: `<span class="stock" title="${esc(s.name)}, ${esc(s.market)}, ${esc(s.desc)}">${esc(s.name)}</span>` } },
   { key: "score", group: "id", label: "점수", cls: "stock-score", sort: s => stockScore(s.id),
-    cell: s => ({ html: `<button type="button" class="score-entry" data-edit-score="${esc(s.id)}" aria-label="${esc(s.name)} 점수">${stockScore(s.id) ?? "–"}</button>` }) },
+    cell: s => ({ html: `<button type="button" class="score-entry" data-edit-score="${esc(s.id)}" aria-label="${esc(stockDisplayName(s))} 점수">${stockScore(s.id) ?? "–"}</button>` }) },
   { key: "marketWarning", group: "monitor", label: "시장경보", cls: "market-warning-cell",
     title: "KRX 공시와 종가 기준 가격 요건", sort: (s) => s.kind === "KR" ? stockWarningBadge(s).rank : null,
     cell: (s) => {
@@ -268,7 +271,7 @@ function visibleStocks(view = state.view) {
 
     if (state.segs.size && !state.segs.has(stock.seg)) return false;
     if (!query) return true;
-    return [stock.name, stock.nameEn, stock.id, ...(stock.aliases || [])].some((text) => text && normalizeStockQuery(text).includes(query));
+    return stockSearchTerms(stock).some((text) => normalizeStockQuery(text).includes(query));
   });
 }
 

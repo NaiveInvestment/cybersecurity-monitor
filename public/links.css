@@ -56,6 +56,7 @@
 .links-table td { width:70px; padding-left:8px; text-align:right; }
 .links-name { color:var(--ink); font-size:13.5px; font-weight:700; letter-spacing:-.02em; }
 .links-code { margin-left:5px; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.links-code.overseas-listing { display:block; margin-left:0; }
 .links-desc { display:block; margin-top:1px; color:var(--muted); font-size:11.5px; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere; }
 .links-desc a { color:var(--brand); }
 .links-table tr.is-match th { box-shadow:inset 3px 0 0 var(--accent); padding-left:7px; }

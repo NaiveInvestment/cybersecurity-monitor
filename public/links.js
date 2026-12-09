@@ -41,7 +41,7 @@ function retHtml(value, tag = "td", extra = "") {
 }
 
 function nameCell(row, desc, extra = "") {
-  return `<th scope="row"><span class="links-name">${esc(row.name)}</span><span class="links-code">${esc(row.code)}</span>${extra}` +
+  return `<th scope="row"><span class="links-name"${row.listing ? ' lang="en"' : ""}>${esc(row.name)}</span><span class="links-code${row.listing ? " overseas-listing" : ""}">${esc(row.listing || row.code)}</span>${extra}` +
     `<span class="links-desc">${desc}</span></th>`;
 }
 

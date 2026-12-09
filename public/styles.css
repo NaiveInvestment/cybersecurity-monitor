@@ -114,10 +114,8 @@ main { padding: 12px 18px 28px; }
 .grid .name .code { margin-left: 6px; color: var(--muted); font-size: 11px; }
 .grid .quote-session { display: block; color: var(--muted); font-size: 11px; line-height: 1.25; font-weight: 400; }
 .grid.foreign-stocks .quote-session { font-size: 12px; }
-.foreign-stocks .name .stock { display: block; overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 641px) {
-  .table-wrap .grid.foreign-stocks .name .code { display: block; margin-left: 0; font-size: 12px; }
-}
+.grid .name.overseas-name .stock { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+.grid .name.overseas-name .code { display: block; margin-left: 0; font-size: 12px; line-height: 1.25; white-space: normal; }
 .grid td a.quote:hover { color: var(--brand); }
 .grid tbody tr:hover td, .grid tbody tr:hover th { background: var(--surface-2); }
 .grid td.tag { color: var(--muted); text-align: left; }

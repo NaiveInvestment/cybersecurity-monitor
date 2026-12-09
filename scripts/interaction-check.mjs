@@ -250,7 +250,7 @@ try {
 
   await type("#search", "crowd");
   table = await evaluate(TABLE);
-  check(table.count === 1 && table.first === "크라우드스트라이크", `영문 검색 결과 ${table.count} ${table.first}`);
+  check(table.count === 1 && table.first === "CrowdStrike", `영문 검색 결과 ${table.count} ${table.first}`);
   await type("#search", "없는종목");
   check(await evaluate("document.querySelector('.empty') !== null"), "빈 결과 안내 없음");
   await type("#search", "");
@@ -374,7 +374,7 @@ try {
 
   await open(`index.html?q=${encodeURIComponent("팔로알토")}`);
   table = await evaluate(TABLE);
-  check(table.count === 1 && table.first === "팔로알토 네트웍스", `종목 검색어 진입 결과 ${table.count} ${table.first}`);
+  check(table.count === 1 && table.first === "Palo Alto Networks", `종목 검색어 진입 결과 ${table.count} ${table.first}`);
 
   await open("news.html", { width: 390, height: 844, scheme: "light" });
   check(await evaluate(`(() => {

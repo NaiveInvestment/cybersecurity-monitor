@@ -117,7 +117,7 @@ try {
   check((await visibleGroups()).length === links.groups.length, "레이어 카드 수 불일치");
   check(await evaluate("document.querySelectorAll('#links-rank-list button').length") === groupsWithOverseas, "순위 띠 항목 수 불일치");
   const tickers = await evaluate(`[...document.querySelectorAll(".links-code")].map((node) => node.textContent)`);
-  for (const id of ["LAES", "BTQ", "ARQQ", "3788"]) check(tickers.includes(id), `추가 해외 종목 없음: ${id}`);
+  for (const id of ["LAES", "BTQ", "ARQQ", "3788"]) check(tickers.includes(snapshot.stocks.find(s => s.id === id).market + ": " + id), `추가 해외 종목 없음: ${id}`);
   const quantum = await evaluate(`(() => { const card = document.querySelector("#links-quantum"); return card && [...card.querySelectorAll("section")].map((section) => section.querySelectorAll("tbody tr").length); })()`);
   const quantumDomestic = links.domesticTheme.quantum.filter((item) => snapshot.stocks.some((stock) => stock.id === item.id)).length;
   check(quantum?.[0] === 3 && quantum?.[1] === quantumDomestic, `양자보안 카드 행 수 ${JSON.stringify(quantum)}`);
@@ -182,7 +182,7 @@ try {
   await send("Page.addScriptToEvaluateOnNewDocument", { source: init });
   await open("links.html");
   await sleep(1500);
-  check(await evaluate(`[...document.querySelectorAll("#links-quantum tr")].some((tr) => tr.querySelector(".links-code")?.textContent === "LAES" && tr.querySelector(".links-ret").textContent === "+55.5%")`), "실시간 시세가 반영되지 않음");
+  check(await evaluate(`[...document.querySelectorAll("#links-quantum tr")].some((tr) => tr.querySelector(".links-code")?.textContent === "NASDAQ: LAES" && tr.querySelector(".links-ret").textContent === "+55.5%")`), "실시간 시세가 반영되지 않음");
   check(consoleErrors.length === 0, `콘솔 오류: ${consoleErrors.join(" | ")}`);
 } catch (error) {
   failures.push(`실행 오류: ${error.message}`);

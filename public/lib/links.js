@@ -1,3 +1,4 @@
+import { stockDisplayName, stockListing, stockSearchTerms } from "./stock-label.js";
 // 해외 연결 탭의 순수 계산. 레이어(또는 테마)마다 해외 종목의 동일가중 평균 등락과 같은 기능의 국내 종목을 묶는다.
 import { pct, mean } from "./calc.js";
 
@@ -27,7 +28,7 @@ export function buildGroups(snapshot, positions, links, period) {
     const overseas = Object.entries(links.overseas)
       .filter(([, ids]) => ids.includes(group.id))
       .map(([id, ids]) => stocks.get(id) && {
-        id, name: stocks.get(id).name, code: id, cur: stocks.get(id).cur,
+        id, name: stockDisplayName(stocks.get(id)), code: id, listing: stockListing(stocks.get(id)), cur: stocks.get(id).cur,
         desc: stocks.get(id).desc || "", primary: ids[0] === group.id,
         ret: periodReturn(stocks.get(id), period), at: stocks.get(id).q?.at || null,
       })
@@ -74,6 +75,6 @@ export function stockMatcher(query, stocksById) {
   return (id) => {
     const stock = stocksById.get(id);
     if (!stock) return false;
-    return [stock.name, stock.nameEn, stock.id, ...(stock.aliases || [])].some((value) => value && fold(value).includes(needle));
+    return stockSearchTerms(stock).some((value) => fold(value).includes(needle));
   };
 }
