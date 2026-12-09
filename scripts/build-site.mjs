@@ -171,6 +171,10 @@ for (const name of readdirSync(outDir).filter((file) => file.endsWith(".html")))
   const current = name === "quantum.html" ? ' aria-current="page"' : "";
   source = source.replace(/(<a href="index\.html"(?: aria-current="page")?>종목<\/a>)/,
       `$1\n    <a href="quantum.html"${current}>양자보안</a>`);
+  if (!source.includes('src="security-alerts.js"') && source.includes("<nav")) {
+    source = source.replace("</head>", '<link rel="stylesheet" href="security-alerts.css">\n</head>')
+      .replace("</body>", '<script type="module" data-filings-only src="security-alerts.js"></script>\n</body>');
+  }
   const hasLocalReports = localMode && name === "positions.html" && existsSync(join(localDir, "data", "position-library.json"));
   const html = (hasLocalReports ? source.replace('<body class="positions-page">', '<body class="positions-page" data-report-library>') : source)
     .replace(/(href="[\w-]+\.css)(")/g, `$1?v=${versions.css}$2`)

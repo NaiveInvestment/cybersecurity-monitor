@@ -37,7 +37,7 @@ let alerts = [], sourceIndex = wireIndex([]), wireMarkup = "";
 function drawAlerts() {
   const html = regionalAlerts(alerts,sourceIndex,state).map(alert => `<div class="headline">
     <time class="time num" datetime="${esc(alert.detectedAt)}">${fmtKst(alert.detectedAt,false)}</time>
-    <div>${importanceMark({t:alert.title,important:alert.important})}<a class="title" href="${esc(alert.url)}" target="_blank" rel="noopener">${esc(alert.title)}</a>
+    <div>${importanceMark({t:alert.title,important:alert.important})}<a class="title" href="${esc(alert.url)}" target="_blank" rel="noopener">${alert.kind === "filing" ? "공시 | " : ""}${esc(alert.title)}</a>
     <p class="meta"><strong>속보 감지</strong> / ${esc(alert.source)}</p></div></div>`).join("");
   if (html !== wireMarkup) {
     $("#wire-alerts").innerHTML = html;

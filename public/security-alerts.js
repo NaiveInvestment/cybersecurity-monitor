@@ -1,3 +1,4 @@
+import { watchFilings } from "./lib/filing-feed.js";
 const MAX_AGE = 45 * 60 * 1000;
 const STORAGE_KEY = "csm-seen-security-alerts";
 const localHost = location.hostname === "127.0.0.1" || location.hostname === "localhost";
@@ -67,7 +68,11 @@ function createWidget(feedUrl) {
   const closeNotice = notice.querySelector(".security-alert-close");
   const closeHistory = history.querySelector(".security-alert-close");
   const seen = new Set(stored());
-  let recent = [], active, loading = false;
+  let recent = [], news = [], filings = [], active, loading = false;
+  if (!feedUrl) {
+    widget.querySelector("#security-history-title").textContent = "최근 공시 알림";
+    launcher.firstChild.textContent = "공시 알림";
+  }
 
   function remember(alerts) {
     for (const alert of alerts) seen.add(alert.id);
@@ -76,7 +81,7 @@ function createWidget(feedUrl) {
   }
 
   function showLauncher() {
-    launcher.hidden = Boolean(active) || !history.hidden || localHost && recent.length === 0;
+    launcher.hidden = Boolean(active) || !history.hidden || (localHost || !feedUrl) && recent.length === 0;
     launcher.querySelector("span").textContent = String(recent.length);
     launcher.setAttribute("aria-label", "최근 보안 알림 " + recent.length + "건");
   }
@@ -87,6 +92,9 @@ function createWidget(feedUrl) {
     active = recent.find(alert => !seen.has(alert.id) && !past.has(alert.id));
     if (active) {
       notice.hidden = false;
+      const filing = active.kind === "filing";
+      notice.querySelector(".security-alert-heading strong").textContent = filing ? "【중요 공시】" : "실시간 보안 뉴스";
+      notice.querySelector(".security-alert-link").firstChild.textContent = filing ? "공시 원문 " : "기사 보기 ";
       notice.querySelector(".security-alert-title").textContent = active.title;
       notice.querySelector(".security-alert-source").textContent = active.source || "";
       timeLabel(notice.querySelector("time"), active.detectedAt);
@@ -103,7 +111,7 @@ function createWidget(feedUrl) {
       link.href = alert.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = alert.title;
+      link.textContent = (alert.kind === "filing" ? "【중요 공시】 " : "") + alert.title;
       const meta = document.createElement("p");
       meta.className = "security-alert-meta";
       const source = document.createElement("span");
@@ -155,6 +163,21 @@ function createWidget(feedUrl) {
   });
   document.body.append(widget);
 
+  function renderRecent() {
+    const next = activeAlerts([...filings, ...news]).sort((a, b) => Number(b.kind === "filing") - Number(a.kind === "filing"));
+    if (!history.hidden && JSON.stringify(next) !== JSON.stringify(recent)) {
+      recent = next;
+      populateHistory();
+    } else recent = next;
+    const unreadFiling = active?.kind !== "filing" && filings.some(alert => !seen.has(alert.id) && !stored().includes(alert.id));
+    if (active && (unreadFiling || !recent.some(alert => alert.id === active.id))) {
+      active = null;
+      notice.hidden = true;
+    }
+    showNext();
+    showLauncher();
+  }
+
   async function update() {
     if (loading || document.hidden) return;
     loading = true;
@@ -165,29 +188,24 @@ function createWidget(feedUrl) {
       if (!response.ok) return;
       const { alerts } = await response.json();
       if (!Array.isArray(alerts)) return;
-      const next = activeAlerts(alerts);
-      if (!history.hidden && JSON.stringify(next) !== JSON.stringify(recent)) {
-        recent = next;
-        populateHistory();
-      } else recent = next;
-      if (active && !recent.some(alert => alert.id === active.id)) {
-        active = null;
-        notice.hidden = true;
-      }
-      showNext();
-      showLauncher();
+      news = alerts;
+      renderRecent();
     } catch { /* Try the feed again on the next poll. */ }
     finally { loading = false; }
   }
 
+  watchFilings(items => { filings = items; renderRecent(); });
   showLauncher();
+  if (!feedUrl) return;
   update();
   setInterval(update, localHost ? 10000 : 30000);
   document.addEventListener("visibilitychange", update);
   window.addEventListener("focus", update);
 }
 
-if (localHost) {
+if (document.querySelector("script[data-filings-only]")) {
+  createWidget(null);
+} else if (localHost) {
   createWidget("security-alerts.json");
 } else {
   fetch("data/meta.json", { cache: "no-store", signal: AbortSignal.timeout(5000) })

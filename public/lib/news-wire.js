@@ -1,3 +1,4 @@
+import { watchFilings } from "./filing-feed.js";
 import { reportsDisputedImpact } from "./impact-cases.js";
 import { reportsIncident } from "./recent-incidents.js";
 
@@ -47,6 +48,9 @@ export function regionalAlerts(alerts, index, state, now = Date.now()) {
 export function watchWire(onAlerts, onLibrary) {
   const local = ["localhost","127.0.0.1"].includes(location.hostname);
   let endpoint, loading = false, alerts = [], librarySlot = -1;
+  let filings = [];
+  const emit = () => onAlerts([...filings, ...alerts]);
+  watchFilings(items => { filings = items; emit(); });
   async function update() {
     if (document.hidden || loading) return;
     loading = true;
@@ -88,7 +92,7 @@ export function watchWire(onAlerts, onLibrary) {
       if (Array.isArray(file.alerts)) alerts = file.alerts;
     } catch {
       // The last edition can still be displayed until its original expiry.
-    } finally { loading = false; onAlerts(alerts); }
+    } finally { loading = false; emit(); }
   }
   update();
   setInterval(update, 30000);
