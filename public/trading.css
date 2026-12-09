@@ -62,8 +62,8 @@
 #rank .cols :is([data-key="price"],[data-key="w1"],[data-key="intraday"],[data-key="revTtm"]) { border-left:1px solid var(--line-strong); }
 #rank tbody th, #rank th[data-key="name"] { position:sticky; left:0; background:var(--surface); z-index:1; text-align:left; }
 #rank th[data-key="name"] { z-index:3; background:var(--surface-2); }
-#rank tbody tr:hover th, #rank tbody tr:hover td:not(.heat) { background:var(--surface-2); }
-#rank td.heat { background:color-mix(in srgb,var(--surface),var(--return-color) var(--strength)); color:var(--return-ink); font-weight:700; }
+#rank tbody tr:hover th, #rank tbody tr:hover td:not(.trade-return) { background:var(--surface-2); }
+#rank td.trade-return { background:color-mix(in srgb,var(--surface),var(--return-color) var(--strength)); color:var(--return-ink); font-weight:700; }
 #rank td .unit { display:inline; font-weight:400; margin-left:2px; }
 .trade-note { padding:7px 12px 0; }
 .trade-source { margin:2px 12px 7px; }

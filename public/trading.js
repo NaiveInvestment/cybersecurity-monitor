@@ -4,6 +4,7 @@ import { tradeMarket, premarket, intervalReturn, filingsMap, publicIntervals } f
 import { startQuoteFeed } from "./lib/quote-feed.js";
 import { relatedNews } from "./lib/trading-news.js";
 import { readScore } from "./lib/stock-scores.js";
+import { timelineNumber } from "./lib/financial-timeline.js";
 
 let stocks=[], live, filings=new Map(), defaultScores={}, meta, readIntervals, readNews;
 let sortKey="rate", descending=true, headMarkup="";
@@ -43,7 +44,7 @@ function addedAmount(value) {
   if (value == null) return "—";
   if (value === 0) return "0억";
   const v = value / 1e8;
-  return "+" + v.toLocaleString("ko-KR",{maximumFractionDigits: v >= 1 ? 2 : 5}) + "억";
+  return "+" + v.toLocaleString("ko-KR",v >= 1 ? {maximumFractionDigits:2} : {maximumSignificantDigits:2}) + "억";
 }
 function columns() {
   return [...marketColumns, ...periodsShown().flatMap(m => ranges.map(([key,label]) => [key,label,m])), ...financial];
@@ -52,7 +53,7 @@ const labelPeriod = m => m === 60 ? "1시간" : m+"분";
 function heat(v) {
   if (!Number.isFinite(v) || Math.abs(v) < .05) return "";
   const a = Math.abs(v);
-  return ` class="heat ${v>0?"return-positive":"return-negative"}" data-strength="${(12+88*a/(a+35)).toFixed(2)}"`;
+  return ` class="trade-return ${v>0?"return-positive":"return-negative"}" data-strength="${(12+88*a/(a+35)).toFixed(2)}"`;
 }
 function val(row, key, m) {
   if (m) {
@@ -110,6 +111,7 @@ function renderRank() {
     let display = v == null ? "—" : won.format(v);
     if(key==="cap"||key==="tv") display=eok(v);
     if(key==="score"&&v!=null) display=String(v);
+    if(key==="revTtm"||key==="opTtm") display=timelineNumber(v);
     const tip=key==="price"&&row.market.at ? ` title="${time(row.market.at)} 시세"`:"";
     return `<td${attr}${tip}${key==="opTtm"&&v<0?' class="neg"':""}>${display}</td>`;
   }).join("")+"</tr>").join("");
