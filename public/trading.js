@@ -82,16 +82,44 @@ function val(row, key, m) {
 }
 function header() {
   const group = (n,label) => `<th scope="colgroup" colspan="${n}">${label}</th>`;
-  const groups = group(1,"종목")+group(4,"시세")+
+  const groups = group(4,"시세")+
     periodsShown().map(m=>group(3,"최근 "+labelPeriod(m))).join("")+group(5,"수익률")+group(2,"TTM 실적 (억원)");
   const h = columns().map(([key,label,m]) => {
     const active = sortKey===key && (!m || m===period);
     const sort = active ? ` aria-sort="${descending?"descending":"ascending"}"` : "";
-    return `<th scope="col" data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${key==="dd"?"52주 <br>고점 대비":label}</button></th>`;
-  }).join("");
-  const next = `<tr class="groups">${groups}</tr><tr class="cols">${h}</tr>`;
+    const span = key === "name" ? ' rowspan="2"' : "";
+    return `<th scope="col"${span} data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${key==="dd"?"52주 <br>고점 대비":label}</button></th>`;
+  });
+  const [name, ...metrics] = h;
+  const next = `<tr class="groups">${name}${groups}</tr><tr class="cols">${metrics.join("")}</tr>`;
   if (el("rank-head").innerHTML !== next && headMarkup !== next) { el("rank-head").innerHTML = next; headMarkup = next; }
 }
+const rankScroll = document.querySelector(".rank-scroll");
+const rankPan = document.querySelector(".rank-pan");
+const rankTable = el("rank");
+const rankHead = el("rank-head");
+
+// The horizontal scroll container cannot natively pin its header to the page.
+function pinRankHeader() {
+  if (rankPan.hidden) return;
+  const bounds = rankScroll.getBoundingClientRect();
+  const offset = Math.max(0, Math.min(rankPan.offsetHeight - bounds.top, rankTable.offsetHeight - rankHead.offsetHeight));
+  rankHead.style.setProperty("--rank-head-y", offset + "px");
+}
+function sizeRankPan() {
+  rankPan.hidden = rankScroll.scrollWidth <= rankScroll.clientWidth + 1;
+  if (!rankPan.hidden) {
+    rankPan.firstElementChild.style.width = rankScroll.scrollWidth + "px";
+    rankPan.scrollLeft = rankScroll.scrollLeft;
+  }
+  pinRankHeader();
+}
+rankPan.addEventListener("scroll", () => { if (rankScroll.scrollLeft !== rankPan.scrollLeft) rankScroll.scrollLeft = rankPan.scrollLeft; });
+rankScroll.addEventListener("scroll", () => { if (rankPan.scrollLeft !== rankScroll.scrollLeft) rankPan.scrollLeft = rankScroll.scrollLeft; });
+window.addEventListener("scroll", pinRankHeader, { passive:true });
+const rankSize = new ResizeObserver(sizeRankPan);
+for (const element of [rankTable, rankScroll, rankHead, document.querySelector(".rank-filters"), document.querySelector(".trade-tools"), el("wire-strip")]) rankSize.observe(element);
+
 function renderRank() {
   document.querySelectorAll("[data-min]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.min === period)));
   header();
