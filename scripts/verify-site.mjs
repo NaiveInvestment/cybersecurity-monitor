@@ -61,7 +61,9 @@ if (!failures.length) {
   }
   const quantum = JSON.parse(read("data/quantum-snapshot.json"));
   const ids = new Set(quantum.stocks.map(stock => stock.id));
-  check(quantum.stocks.length === 36 && ids.size === 36 && !ids.has("005930") && !ids.has("066570") && ids.has("115500"), "양자보안 구성 오류");
+  const members = JSON.parse(readFileSync(new URL("../data/quantum-members.json", import.meta.url), "utf8"));
+  check(quantum.stocks.length === ids.size && ids.size === members.length && members.every(s => ids.has(s.id)) &&
+    ["056360","064400","018260","115500"].every(id => ids.has(id)) && !ids.has("005930") && !ids.has("066570"), "양자보안 구성 오류");
   check(quantum.stocks.every(stock => stock.kind === "KR" && stock.name && /^https?:/.test(stock.evidence)), "양자보안 근거 누락");
   check(quantum.stocks.filter(stock => stock.q?.p > 0).length >= Math.ceil(ids.size * 0.95), "양자보안 시세 부족");
   check(!snapshot.stocks.some(stock => stock.id === "005930"), "기존 종목표에 삼성전자 포함");

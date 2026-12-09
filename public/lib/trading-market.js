@@ -37,21 +37,27 @@ async function external(url) {
   if (!r.ok) throw Error("조회 지연");
   return r.json();
 }
-export function publicIntervals(meta) {
+export function publicIntervals(meta, expectedCodes) {
   let relay, discovered = 0, lastFallback = 0, fallback;
+  function complete(board) {
+    const expected = expectedCodes();
+    if (!expected.length || board?.rows?.length !== expected.length || !Number.isFinite(Date.parse(board.asOf))) return false;
+    const codes = new Set(board.rows.map(row => row.code));
+    return expected.every(code => codes.has(code));
+  }
   return async () => {
     if (Date.now() - discovered > 60_000) {
       discovered = Date.now();
       try { relay = relayUrl((await external(meta.live.relayConfig)).url); } catch { relay = null; }
     }
     if (relay) {
-      try { const board = await external(relay + "?trading=1"); if (board?.rows?.length) return board; } catch { /* try cloud */ }
+      try { const board = await external(relay + "?trading=1"); if (complete(board)) return board; } catch { /* try cloud */ }
     }
     if (!fallback || Date.now() - lastFallback >= 60_000) {
       lastFallback = Date.now();
       const liveUrl = "https://raw.githubusercontent.com/" + meta.live.repo + "/live/live.json?slot=" + Math.floor(Date.now()/60000);
       const candidates = await Promise.allSettled([external(liveUrl).then(data=>data.trading),external("data/trading-quotes.json")]);
-      fallback = [...candidates.filter(r=>r.status==="fulfilled").map(r=>r.value),fallback].filter(d=>d?.rows?.length)
+      fallback = [...candidates.filter(r=>r.status==="fulfilled").map(r=>r.value),fallback].filter(complete)
         .sort((a,b)=>Date.parse(b.asOf)-Date.parse(a.asOf))[0];
     }
     if (!fallback) throw Error("구간 자료 없음");

@@ -231,7 +231,7 @@ function financialColumns() {
   const periods=timelinePeriods(financials.stocks).filter(p=>Number(p.period.slice(0,4))<=2027);
   const basis={threeMonth:'3M 평균',oneMonth:'1M 평균',highest:'3M 최고'}[horizon];
   const metrics=[{id:'revenue',label:`매출 (억원, ${basis})`,field:'revenue'},{id:'operatingIncome',label:`영업이익 (억원, ${basis})`,field:'operatingIncome'},{id:'parentNetIncome',label:`지배순이익 (억원, ${basis})`,field:'parentNetIncome'},{id:'pe',label:'P/E (배, 현재 시총)',valuation:'pe'},{id:'pb',label:'P/B (배, 현재 시총)',valuation:'pb'},{id:'roe',label:'ROE (%)',valuation:'roe'}];
-  GROUPS=[...BASE_GROUPS.filter(g=>!['fin','val'].includes(g.id)),{id:'ttm',label:'TTM 요약 (억원, 배), 자사주 (%)'},monitorGroup,...metrics.map(m=>({id:m.id,label:m.label}))];
+  GROUPS=[...BASE_GROUPS.filter(g=>!['fin','val'].includes(g.id)),{id:'ttm',label:quantumPage?'TTM 요약 (억원, 배)':'TTM 요약 (억원, 배), 자사주 (%)'},monitorGroup,...metrics.map(m=>({id:m.id,label:m.label}))];
   COLUMNS=BASE_COLUMNS.filter(c=>!['fin','val'].includes(c.group));
   const summary=[{key:'revTtm',label:'매출'},{key:'opTtm',label:'영업이익'},{key:'niTtm',label:'순이익'},{key:'psr',label:'PSR'},{key:'per',label:'PER'}];
   for(const metric of summary)COLUMNS.push({key:metric.key,group:'ttm',label:metric.label,cls:'ttm-summary',sort:(s,d)=>typeof d[metric.key]==='number'?d[metric.key]:null,cell:(s,d)=>{
@@ -242,7 +242,7 @@ function financialColumns() {
     const display=ratio&&typeof v==='number'?v.toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1}):timelineNumber(v);
     return {html:`<span class="ttm-value${ratio?' ttm-ratio':''}${typeof v!=='number'?' ttm-missing':''}" data-summary="${metric.key}" title="OpenDART, ${esc(period)}, ${esc(note)}${v==null?', 자료 없음':v==='N/M'?', 순이익이 0 이하라 PER 계산 제외':''}">${display}</span>`,cls:typeof v==='number'&&v<0?'neg':v==='N/M'?'na':''};
   }});
-  COLUMNS.push(treasuryColumn('ttm'), ...MONITOR_COLUMNS);
+  COLUMNS.push(treasuryColumn(quantumPage?'monitor':'ttm'), ...MONITOR_COLUMNS);
   const value=(s,d,p,m)=>m.field?financialRow(byId.get(s.id),p.period,horizon)?.[m.field]??null:annualValuation(byId.get(s.id),p.period,d.cap,horizon)[m.valuation];
   for(const m of metrics){
     for(const p of periods)COLUMNS.push({key:`${m.id}-${p.period}`,group:m.id,label:p.label,cls:'financial-year',sort:(s,d)=>{const v=value(s,d,p,m);return typeof v==='number'?v:null;},cell:(s,d)=>{const v=value(s,d,p,m);return {html:`<span class="financial-value ${v==null?'financial-missing':''}" data-metric="${m.id}" data-period="${p.period}" title="${esc(m.label)}, ${p.label}${v==null?', 자료 없음':v==='N/M'?', 이익 또는 자기자본이 0 이하라 계산 제외':''}">${timelineNumber(v)}</span>`,cls:(byId.get(s.id)?.annual?.[p.period]?.kind==='actual'?'actual-cell':'estimate-cell')+(typeof v==='number'&&v<0?' neg':'')};}});
@@ -356,6 +356,11 @@ const stockColumnWidths = {
   ym: 48, rev: 62, yoy: 60, opm: 80, spark: 72, marketWarning: 100, shortBalance: 94,
 };
 
+const quantumFinancialWidths = {
+  revTtm:104, opTtm:90, niTtm:90, psr:60, per:60,
+  revenue:104, operatingIncome:90, parentNetIncome:90, pe:76, pb:76, roe:76,
+};
+
 function stockTableColumn(column) {
   const timeline = column.cls === "financial-year" || column.cls === "financial-spark";
   let width = stockColumnWidths[column.key] ?? 62;
@@ -363,8 +368,10 @@ function stockTableColumn(column) {
   if (column.key === "price" && state.view !== "KR") width = 84;
   if (column.group === "ret" && column.key !== "dd") width = 67;
   if (timeline) width = column.cls === "financial-spark" ? 76 : 60;
-  const expand = !timeline && column.group !== "monitor" && !["dd", "score"].includes(column.key);
-  return `<col data-width="${width}"${expand ? " data-expand" : ""}${timeline ? " data-timeline" : ""}>`;
+  if (quantumPage) width = quantumFinancialWidths[column.cls === "financial-year" ? column.group : column.key] ?? width;
+  const detail = timeline || (quantumPage && column.group === "monitor");
+  const expand = !detail && column.group !== "monitor" && !["dd", "score"].includes(column.key);
+  return `<col data-width="${width}"${expand ? " data-expand" : ""}${detail ? " data-timeline" : ""}>`;
 }
 
 function fitOverviewColumns() {

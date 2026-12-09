@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ROOT, loadUniverse } from "../src/universe.mjs";
+import { ROOT, loadTrackedUniverse } from "../src/universe.mjs";
 import { createTradingQuotes } from "../src/trading-quotes.mjs";
 import { relayUrl } from "../public/lib/relay.js";
 
-const stocks = loadUniverse().stocks.filter(s => s.kind === "KR");
+const stocks = loadTrackedUniverse().stocks.filter(s => s.kind === "KR");
 const codes = new Set(stocks.map(s => s.code));
 const base = "https://naiveinvestment.github.io/cybersecurity-monitor";
 async function json(url) {
@@ -22,7 +22,7 @@ const candidates = await Promise.allSettled([
   createTradingQuotes(stocks)(), relay(), json(base + "/data/trading-quotes.json")
 ]);
 const data = candidates.filter(r => r.status === "fulfilled").map(r => r.value)
-  .filter(d => d?.rows?.length && d.rows.every(r => codes.has(r.code)) && Number.isFinite(Date.parse(d.asOf)))
+  .filter(d => d?.rows?.length === codes.size && new Set(d.rows.map(r => r.code)).size === codes.size && d.rows.every(r => codes.has(r.code)) && Number.isFinite(Date.parse(d.asOf)))
   .sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf) ||
     b.rows.filter(r => r.available).length - a.rows.filter(r => r.available).length)[0];
 if (data) {

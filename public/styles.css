@@ -472,6 +472,8 @@ body.app .table-wrap { max-height:none; height:auto; }
 .wide-financials .ttm-value { display:inline-block; width:6ch; text-align:right; font-variant-numeric:tabular-nums lining-nums; }
 .wide-financials .ttm-ratio { width:5ch; }
 .wide-financials .ttm-missing { text-align:center; }
+[data-universe="quantum"] .wide-financials :is(th,td).ttm-summary:not(.treasury) { padding-inline:8px; text-align:right; }
+[data-universe="quantum"] .wide-financials .ttm-value { width:auto; }
 .grid .treasury { min-width:57px; }
 .treasury-value { display:inline-block; min-width:6ch; text-align:right; }
 .treasury-value:hover, .treasury-value:focus-visible { color:var(--brand); text-decoration:underline; }

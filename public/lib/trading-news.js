@@ -1,4 +1,4 @@
-const aliases = { "에스투더블유": ["S2W"], "안랩": ["AhnLab"], "아이씨티케이": ["ICTK"],
+const aliases = { "삼성에스디에스": ["삼성SDS", "삼성 SDS", "Samsung SDS"], "LG씨엔에스": ["LG CNS","LGCNS","엘지씨엔에스"], "에스투더블유": ["S2W"], "안랩": ["AhnLab"], "아이씨티케이": ["ICTK"],
   "지니언스": ["Genians"], "아우토크립트": ["AUTOCRYPT"], "파수AI": ["파수에이아이", "Fasoo"] };
 
 export function relatedNews(items, stocks) {

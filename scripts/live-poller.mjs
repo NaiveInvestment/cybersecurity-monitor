@@ -13,7 +13,7 @@ import { acceptUsQuote, latestUsExtended } from "../public/lib/us-session.js";
 
 import { createTradingQuotes } from "../src/trading-quotes.mjs";
 
-const collectTrading = createTradingQuotes(loadUniverse().stocks.filter(stock => stock.kind === "KR"));
+
 const TICK_MS = 60000;
 const FRESH_MS = 150000;                   // 원격이 이보다 새로우면 다른 폴러가 살아 있다고 본다
 const MAX_AGE_MS = 5.5 * 3600 * 1000;      // 러너 6시간 한도 전에 스스로 끝내 다음 크론이 이어받게 한다
@@ -28,6 +28,7 @@ const groups = {
   jp: universe.stocks.filter((stock) => stock.kind === "GL" && stock.country === "JP"),
   us: universe.stocks.filter((stock) => stock.kind === "GL" && stock.country !== "JP"),
 };
+const collectTrading = createTradingQuotes(groups.kr);
 const krCodes = groups.kr.map((stock) => stock.code);
 const krSet = new Set(krCodes);
 const comparisonCodes = comparisonSectorCodes().filter((code) => !krSet.has(code));

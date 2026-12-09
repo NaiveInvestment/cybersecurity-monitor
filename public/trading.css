@@ -51,6 +51,13 @@
 .trade-tools { justify-content:flex-start; padding:8px 12px; }
 .trade-tools select { margin-left:auto; }
 .compare { display:inline-flex; align-items:center; gap:3px; cursor:pointer; }
+.rank-filters { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; padding:0 12px 9px; color:var(--muted); font-size:12px; }
+.rank-filters label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.rank-filters input { width:7em; padding:5px; font:inherit; text-align:right; color:var(--ink); background:var(--surface); border:1px solid var(--line-strong); border-radius:4px; }
+.rank-filters input:invalid { border-color:var(--up); }
+.rank-filters button { padding:4px 6px; color:var(--brand); }
+#rank-count { font-variant-numeric:tabular-nums; }
+#rank .filter-empty { text-align:left; padding:14px 10px; color:var(--muted); }
 .rank-scroll { max-height:48vh; min-height:160px; }
 #rank { min-width:max-content; font-size:13px; }
 #rank th, #rank td { white-space:nowrap; padding:4px 8px; height:27px; border-bottom:1px solid var(--line); }

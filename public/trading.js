@@ -17,6 +17,22 @@ const known = new Map();
 const fresh = new Map();
 let period = 5, quotes, news, previousUrls, limit = 30;
 let quotesHtml = "", newsHtml = "";
+let securityIds = new Set(), quantumIds = new Set();
+const filterKey = "trading-board-filters-v1";
+const amountInput = el("min-amount"), capInput = el("min-cap"), scopeInput = el("rank-scope");
+function saveFilters() {
+  try { localStorage.setItem(filterKey, JSON.stringify([scopeInput.value, amountInput.value, capInput.value])); } catch {}
+}
+try {
+  const [scope, amount, cap] = JSON.parse(localStorage.getItem(filterKey)) || [];
+  if (["all","security","quantum"].includes(scope)) scopeInput.value = scope;
+  for (const [input,value] of [[amountInput, amount],[capInput, cap]]) {
+    if (typeof value === "string" && Number.isFinite(Number(value)) && Number(value) >= 0) input.value = value;
+  }
+} catch {}
+function meetsFloor(wonValue, minimum) {
+  return !(minimum > 0) || (Number.isFinite(wonValue) && wonValue / 1e8 >= minimum);
+}
 
 function storeStocks(stocks) {
   const size = known.size;
@@ -80,12 +96,19 @@ function header() {
 function renderRank() {
   document.querySelectorAll("[data-min]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.min === period)));
   header();
+  el("amount-label").textContent = labelPeriod(period) + " 거래대금";
   if (!stocks.length && !quotes) return;
   const windows = new Map((quotes?.rows || []).map(r=>[r.code,r.windows]));
   const pre = premarket(live);
   const universe = stocks.length ? stocks : quotes.rows.map(r=>({id:r.code,name:r.name}));
-  const rows = universe.map(s=>({code:s.id,name:s.name,market:tradeMarket(s,live,pre,filings.get(s.id)),
-    windows:windows.get(s.id)}));
+  const scope = scopeInput.value;
+  const minAmount = amountInput.valueAsNumber, minCap = capInput.valueAsNumber;
+  const scoped = universe.filter(s => scope === "all" || (scope === "quantum" ? quantumIds : securityIds).has(s.id));
+  const rows = scoped.map(s=>({code:s.id,name:s.name,market:tradeMarket(s,live,pre,filings.get(s.id)),
+    windows:windows.get(s.id)})).filter(row =>
+      meetsFloor(val(row,"current",period), minAmount) && meetsFloor(row.market.cap,minCap));
+  const countLabel = rows.length + " / " + scoped.length + "종목";
+  if (el("rank-count").textContent !== countLabel) el("rank-count").textContent = countLabel;
   const sortPeriod = ranges.some(([k])=>k===sortKey) ? period : null;
   rows.sort((a,b)=>{
     const x=val(a,sortKey,sortPeriod), y=val(b,sortKey,sortPeriod);
@@ -114,7 +137,7 @@ function renderRank() {
     if(key==="revTtm"||key==="opTtm") display=timelineNumber(v);
     const tip=key==="price"&&row.market.at ? ` title="${time(row.market.at)} 시세"`:"";
     return `<td${attr}${tip}${key==="opTtm"&&v<0?' class="neg"':""}>${display}</td>`;
-  }).join("")+"</tr>").join("");
+  }).join("")+"</tr>").join("") || '<tr><td class="filter-empty" colspan="'+cols.length+'">조건에 맞는 종목이 없습니다.</td></tr>';
   if (html !== quotesHtml) {
     const focused = document.activeElement?.dataset.stock;
     el("rank-body").innerHTML = quotesHtml = html;
@@ -159,6 +182,19 @@ document.querySelector(".periods").addEventListener("click", event => {
   renderRank();
 });
 el("sort").addEventListener("change", () => {sortKey=el("sort").value;descending=true;renderRank();});
+for (const input of [scopeInput, amountInput, capInput]) {
+  input.addEventListener("input", () => {
+    if (!amountInput.validity.valid || !capInput.validity.valid) return;
+    saveFilters();
+    renderRank();
+  });
+}
+el("reset-filters").addEventListener("click", () => {
+  amountInput.value = capInput.value = "";
+  scopeInput.value = "all";
+  saveFilters();
+  renderRank();
+});
 el("compare-all").addEventListener("change",renderRank);
 el("rank-head").addEventListener("click",e=>{
   const b=e.target.closest("[data-order]"); if(!b)return;
@@ -221,11 +257,15 @@ function poll(update, interval) {
   document.addEventListener("visibilitychange", refresh);
 }
 async function baseline() {
-  const [snapshot, pos] = await Promise.all([loadJson("data/snapshot.json"),
-    loadJson("data/positions.json").catch(()=>null)]);
-  stocks = snapshot.stocks.filter(s=>s.kind==="KR");
+  const [snapshot, quantum, pos, extraFilings] = await Promise.all([loadJson("data/snapshot.json"),
+    loadJson("data/quantum-snapshot.json"),loadJson("data/positions.json").catch(()=>null),
+    loadJson("data/quantum-filings.json").catch(()=>null)]);
+  const domestic = snapshot.stocks.filter(s=>s.kind==="KR");
+  securityIds = new Set(domestic.map(s=>s.id));
+  quantumIds = new Set(quantum.stocks.map(s=>s.id));
+  stocks = [...domestic, ...quantum.stocks.filter(s=>!securityIds.has(s.id))];
   storeStocks(stocks.map(s=>({code:s.id,name:s.name})));
-  if (pos) filings=filingsMap(pos);
+  if (pos) filings = new Map([...filingsMap(pos), ...(extraFilings?.period === pos.period ? filingsMap(extraFilings) : [])]);
   el("market-source").textContent = "시세 및 기간 수익률은 종목표 기준, 구간 체결대금은 다음금융 기준. " +
     (pos?.period ? "TTM은 OpenDART "+pos.period+" 기준." : "TTM 공시 자료 확인 중.");
   renderRank();
@@ -248,7 +288,7 @@ async function publicNews() {
 async function start() {
   meta=await loadJson("data/meta.json");
   const local=Boolean(meta.live?.url);
-  readIntervals=local?()=>loadJson("trading-quotes.json"):publicIntervals(meta);
+  readIntervals=local?()=>loadJson("trading-quotes.json"):publicIntervals(meta, () => stocks.map(s=>s.id));
   readNews=local?()=>loadJson("trading-news.json"):publicNews;
   await baseline().catch(()=>{});
   startQuoteFeed(meta.live,{
