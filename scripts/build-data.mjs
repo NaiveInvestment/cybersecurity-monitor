@@ -6,6 +6,8 @@ import { loadUniverse, loadTrackedUniverse, quantumMembers, ROOT } from "../src/
 import { fetchRealtime, fetchIndexRealtime, fetchDaily, fetchFinance, mapLimit } from "../src/naver.mjs";
 import { returnBases, financeMetrics, round } from "../public/lib/calc.js";
 
+import { acceptsListingQuote } from "../public/lib/quote-status.js";
+
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const index = args.indexOf(name);
@@ -46,7 +48,8 @@ function median(values) {
 
 async function main() {
   const universe = loadTrackedUniverse();
-  const domestic = universe.stocks.filter((stock) => stock.kind === "KR");
+  const listed = (stock) => acceptsListingQuote(stock.listingDate, now.toISOString());
+  const domestic = universe.stocks.filter((stock) => stock.kind === "KR" && listed(stock));
   const overseas = universe.stocks.filter((stock) => stock.kind === "GL");
 
   const [quotesKr, quotesGl, indexKr, indexGl] = await Promise.all([
@@ -57,6 +60,7 @@ async function main() {
   ]);
 
   const details = await mapLimit(universe.stocks, 6, async (stock) => {
+    if (!listed(stock)) return { history: [], finance: null };
     const [history, finance] = await Promise.all([
       fetchDaily(stock.kind, stock.code, range),
       fetchFinance(stock.kind, stock.code).catch((error) => ({ error: error.message })),
@@ -68,10 +72,11 @@ async function main() {
   const warnings = [];
   const excluded = [];
   const stocks = universe.stocks.map((stock, index) => {
-    const quote = (stock.kind === "KR" ? quotesKr : quotesGl)[stock.code] || null;
+    const candidate = (stock.kind === "KR" ? quotesKr : quotesGl)[stock.code];
+    const quote = candidate && acceptsListingQuote(stock.listingDate, candidate.at) ? candidate : null;
     const detail = details[index].value;
     if (details[index].error) errors.push(`${stock.id} 일봉: ${details[index].error}`);
-    if (!quote) errors.push(`${stock.id} 시세 없음`);
+    if (listed(stock) && !quote) errors.push(`${stock.id} 시세 없음`);
     const history = detail?.history || [];
     const finance = detail?.finance && !detail.finance.error ? detail.finance : null;
     // 원천 값이 분기 값이 아닌 것으로 확인된 분기는 universe.json의 finExclude로 빼고 결측으로 둔다.

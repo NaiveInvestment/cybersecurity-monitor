@@ -1,3 +1,13 @@
+export function acceptsListingQuote(listingDate, timestamp) {
+  return !listingDate || Date.parse(timestamp) >= Date.parse(listingDate + "T09:00:00+09:00");
+}
+
+export function listingPriceLabel(listingDate, now = Date.now()) {
+  if (!listingDate) return "";
+  return now < Date.parse(listingDate + "T00:00:00+09:00")
+    ? listingDate.slice(5).replace("-", "/") + " 예정" : "시세 대기";
+}
+
 export function quoteMarket(stock) {
   if (stock.kind === "KR") return "KR";
   return stock.market === "TSE" ? "JP" : "US";

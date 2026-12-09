@@ -1,6 +1,7 @@
 import { esc, fmtKst, fmtPct, fmtEok, initTheme, loadJson, signClass } from "./common.js";
 
 import { tradeMarket, premarket, intervalReturn, filingsMap, publicIntervals } from "./lib/trading-market.js";
+import { listingPriceLabel } from "./lib/quote-status.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
 import { relatedNews } from "./lib/trading-news.js";
 import { timelineNumber } from "./lib/financial-timeline.js";
@@ -102,7 +103,7 @@ function renderRank() {
   const scope = scopeInput.value;
   const minAmount = amountInput.valueAsNumber, minCap = capInput.valueAsNumber;
   const scoped = universe.filter(s => scope === "all" || (scope === "quantum" ? quantumIds : securityIds).has(s.id));
-  const rows = scoped.map(s=>({code:s.id,name:s.name,market:tradeMarket(s,live,pre,filings.get(s.id)),
+  const rows = scoped.map(s=>({code:s.id,name:s.name,listingDate:s.listingDate,market:tradeMarket(s,live,pre,filings.get(s.id)),
     windows:windows.get(s.id)})).filter(row =>
       meetsFloor(val(row,"current",period) / 1e8, minAmount) && meetsFloor(row.market.cap,minCap));
   const countLabel = rows.length + " / " + scoped.length + "종목";
@@ -131,6 +132,7 @@ function renderRank() {
     }
     if(key==="chg") return `<td${attr} class="${signClass(v)}">${formatRate(v,2)}</td>`;
     let display = v == null ? "—" : won.format(v);
+    if(key==="price" && v == null && row.listingDate) display=esc(listingPriceLabel(row.listingDate));
     if(key==="cap"||key==="tv") display=eok(v);
     if(key==="revTtm"||key==="opTtm") display=timelineNumber(v);
     const tip=key==="price"&&row.market.at ? ` title="${time(row.market.at)} 시세"`:"";

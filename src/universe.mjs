@@ -37,6 +37,7 @@ export function loadUniverse(path = new URL("../universe.json", import.meta.url)
     ...[...raw.domestic, ...extra].map((row) => ({
       id: row.code, kind: "KR", code: row.code, name: row.name, market: row.market, country: "KR", cur: "KRW",
       seg: row.seg, desc: row.desc, aliases: [],
+      ...(row.listingDate && { listingDate: row.listingDate }),
       url: `https://m.stock.naver.com/domestic/stock/${row.code}/total`,
     })),
     ...raw.overseas.map((row) => ({

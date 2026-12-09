@@ -55,8 +55,13 @@ export function createTradingQuotes(stocks, request = fetchMinutes, clock = Date
     let cursor = 0;
     async function worker() {
       while (cursor < stocks.length) {
-        const { code } = stocks[cursor++];
-        try { series.set(code, await request(code)); } catch { series.set(code, null); }
+        const { code, listingDate } = stocks[cursor++];
+        const firstMinute = listingDate ? Date.parse(listingDate + "T09:00:00+09:00") / minuteMs : null;
+        if (firstMinute != null && clockMinute < firstMinute) continue;
+        try {
+          const bars = await request(code);
+          series.set(code, firstMinute == null ? bars : bars.filter(bar => bar.minute >= firstMinute));
+        } catch { series.set(code, null); }
       }
     }
     await Promise.all(Array.from({ length: Math.min(4, stocks.length) }, worker));

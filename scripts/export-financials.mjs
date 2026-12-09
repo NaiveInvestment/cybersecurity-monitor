@@ -3,6 +3,8 @@ import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 import { join } from "node:path";
 import { pushOrphan } from "../src/git-orphan.mjs";
 const snap = await (await fetch("http://127.0.0.1:8848/api/snapshot", {signal: AbortSignal.timeout(10000)})).json();
+import { acceptsListingQuote } from "../public/lib/quote-status.js";
+const now = new Date().toISOString();
 const keys = ["period","kind","provisional","basis","source","baseDate","revenue","operatingIncome","parentNetIncome","parentEquity","unit","contributors"];
 const clean = row => {
   const out = Object.fromEntries(keys.filter(k => row[k] != null).map(k => [k,row[k]]));
@@ -11,7 +13,7 @@ const clean = row => {
   return out;
 };
 const stocks = loadTrackedUniverse().stocks.filter(s=>s.kind==="KR").map(s=> {
-  const source = snap.stocks.find(x=>x.code===s.code);
+  const source = snap.stocks.find(x=>x.code===s.code) ?? (!acceptsListingQuote(s.listingDate, now) ? {} : null);
   if (!source) throw new Error(`재무 코드 누락 ${s.code}`);
   return { code:s.code, id:s.id, name:s.name, annual:Object.fromEntries(Object.entries(source.annual||{}).map(([k,v])=>[k,clean(v)])), quarter:Object.fromEntries(Object.entries(source.quarter||{}).map(([k,v])=>[k,clean(v)])) };
 });

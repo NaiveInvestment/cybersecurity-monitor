@@ -2,7 +2,7 @@ import { stockScore, bindScores } from "./lib/stock-scores.js";
 // 종목 페이지: 스냅샷을 그리고, 배포본에서는 live 브랜치의 시세를 덧씌운다.
 import { capWeightedReturn, pct, valuation, mean } from "./lib/calc.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
-import { isNxtPremarket, quoteStatus, selectNxtPremarket } from "./lib/quote-status.js";
+import { acceptsListingQuote, listingPriceLabel, isNxtPremarket, quoteStatus, selectNxtPremarket } from "./lib/quote-status.js";
 import { financialRow, annualValuation, filingSummary } from "./lib/financials.js";
 import {timelinePeriods,timelineValues,timelineNumber,trendSvg} from "./lib/financial-timeline.js";
 import { esc, fmtEok, fmtLocalMillion, fmtPrice, fmtPct, signClass, fmtKst, loadJson, initTheme } from "./common.js";
@@ -108,6 +108,7 @@ function showShortBalance(stock) {
 }
 
 function priceCell(stock, price, session, at, shortLabel, direction) {
+  if (price == null && stock.listingDate) return { html: esc(listingPriceLabel(stock.listingDate)) };
   const stamp = at && fmtKst(at);
   const today = stamp && stamp.slice(0, 5) === fmtKst(Date.now()).slice(0, 5);
   const when = stamp ? (today ? stamp.slice(6) : stamp.slice(0, 5).replace("-", "/")) : "";
@@ -525,7 +526,7 @@ function applyLive(live, force = false) {
   state.liveRev = live.rev ?? null;
   for (const stock of snapshot.stocks) {
     const row = live.q[stock.id];
-    if (!row) continue;
+    if (!row || !acceptsListingQuote(stock.listingDate, row[5])) continue;
     const [p, chg, cap, capKrw, tv, at, st, localSource] = row;
     const usListed = stock.kind === "GL" && stock.market !== "TSE";
     if (usListed && !acceptUsQuote(stock.q, { at, st, ext: live.usExt?.[stock.id] })) continue;

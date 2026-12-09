@@ -1,12 +1,12 @@
 import { pct } from "./calc.js";
 import { filingSummary } from "./financials.js";
 import { relayUrl } from "./relay.js";
-import { isNxtPremarket, selectNxtPremarket } from "./quote-status.js";
+import { acceptsListingQuote, isNxtPremarket, selectNxtPremarket } from "./quote-status.js";
 
 export function tradeMarket(stock, live, pre, filing) {
   const row = live?.q?.[stock.id];
   let q = stock.q || {};
-  if (row?.[0] > 0 && Number.isFinite(Date.parse(row[5])) && !(Date.parse(row[5]) < Date.parse(q.at))) {
+  if (row?.[0] > 0 && acceptsListingQuote(stock.listingDate, row[5]) && Number.isFinite(Date.parse(row[5])) && !(Date.parse(row[5]) < Date.parse(q.at))) {
     q = { p:row[0], chg:row[1], cap:row[3] ?? row[2], tv:row[4], at:row[5] };
   }
   const b = stock.b || {};
