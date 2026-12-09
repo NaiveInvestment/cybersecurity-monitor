@@ -3,10 +3,9 @@ import { esc, fmtKst, fmtPct, fmtEok, initTheme, loadJson, signClass } from "./c
 import { tradeMarket, premarket, intervalReturn, filingsMap, publicIntervals } from "./lib/trading-market.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
 import { relatedNews } from "./lib/trading-news.js";
-import { readScore } from "./lib/stock-scores.js";
 import { timelineNumber } from "./lib/financial-timeline.js";
 
-let stocks=[], live, filings=new Map(), defaultScores={}, meta, readIntervals, readNews;
+let stocks=[], live, filings=new Map(), meta, readIntervals, readNews;
 let sortKey="rate", descending=true, headMarkup="";
 initTheme();
 const el = id => document.getElementById(id);
@@ -31,11 +30,13 @@ function storeStocks(stocks) {
 }
 
 const periodsShown = () => el("compare-all").checked ? periods : [period];
-const marketColumns = [
-  ["name","종목"], ["score","점수"], ["price","현재가"], ["chg","등락률"], ["cap","시가총액"], ["tv","거래대금"],
+const quoteColumns = [
+  ["name","종목"], ["price","현재가"], ["chg","등락률"], ["cap","시가총액"], ["tv","거래대금"]
+];
+const returnColumns = [
   ["w1","1W"], ["m1","1M"], ["m3","3M"], ["ytd","YTD"], ["dd","52주 고점 대비"]
 ];
-const ranges = [["intraday","주가 수익률"],["current","거래대금"],["rate","대금 증감률"]];
+const ranges = [["current","거래대금"],["rate","대금 증감률"],["intraday","주가 수익률"]];
 const financial = [["revTtm","매출"],["opTtm","영업이익"]];
 const retKeys = new Set(["w1","m1","m3","ytd","dd","intraday"]);
 const formatRate = (v, digits=1) => v == null ? "—" : fmtPct(v,digits);
@@ -44,10 +45,11 @@ function addedAmount(value) {
   if (value == null) return "—";
   if (value === 0) return "0억";
   const v = value / 1e8;
-  return "+" + v.toLocaleString("ko-KR",v >= 1 ? {maximumFractionDigits:2} : {maximumSignificantDigits:2}) + "억";
+  if (v < 0.1) return "0.1억 미만";
+  return "+" + v.toLocaleString("ko-KR", { maximumFractionDigits:1 }) + "억";
 }
 function columns() {
-  return [...marketColumns, ...periodsShown().flatMap(m => ranges.map(([key,label]) => [key,label,m])), ...financial];
+  return [...quoteColumns, ...periodsShown().flatMap(m => ranges.map(([key,label]) => [key,label,m])), ...returnColumns, ...financial];
 }
 const labelPeriod = m => m === 60 ? "1시간" : m+"분";
 function heat(v) {
@@ -60,18 +62,17 @@ function val(row, key, m) {
     const w = row.windows?.[periods.indexOf(m)];
     return key === "intraday" ? intervalReturn(row.market,w,quotes?.asOf) : w?.[key];
   }
-  if (key === "score") return row.score;
   if (key === "name") return row.name;
   return row.market[key];
 }
 function header() {
   const group = (n,label) => `<th scope="colgroup" colspan="${n}">${label}</th>`;
-  const groups = group(2,"종목")+group(4,"시세")+group(5,"수익률")+
-    periodsShown().map(m=>group(3,"최근 "+labelPeriod(m))).join("")+group(2,"TTM 실적 (억원)");
+  const groups = group(1,"종목")+group(4,"시세")+
+    periodsShown().map(m=>group(3,"최근 "+labelPeriod(m))).join("")+group(5,"수익률")+group(2,"TTM 실적 (억원)");
   const h = columns().map(([key,label,m]) => {
     const active = sortKey===key && (!m || m===period);
     const sort = active ? ` aria-sort="${descending?"descending":"ascending"}"` : "";
-    return `<th scope="col" data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${active?(descending?"▾ ":"▴ "):""}${label}</button></th>`;
+    return `<th scope="col" data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${label}</button></th>`;
   }).join("");
   const next = `<tr class="groups">${groups}</tr><tr class="cols">${h}</tr>`;
   if (el("rank-head").innerHTML !== next && headMarkup !== next) { el("rank-head").innerHTML = next; headMarkup = next; }
@@ -84,7 +85,7 @@ function renderRank() {
   const pre = premarket(live);
   const universe = stocks.length ? stocks : quotes.rows.map(r=>({id:r.code,name:r.name}));
   const rows = universe.map(s=>({code:s.id,name:s.name,market:tradeMarket(s,live,pre,filings.get(s.id)),
-    score:readScore(s.id,defaultScores?.[s.id]), windows:windows.get(s.id)}));
+    windows:windows.get(s.id)}));
   const sortPeriod = ranges.some(([k])=>k===sortKey) ? period : null;
   rows.sort((a,b)=>{
     const x=val(a,sortKey,sortPeriod), y=val(b,sortKey,sortPeriod);
@@ -110,7 +111,6 @@ function renderRank() {
     if(key==="chg") return `<td${attr} class="${signClass(v)}">${formatRate(v,2)}</td>`;
     let display = v == null ? "—" : won.format(v);
     if(key==="cap"||key==="tv") display=eok(v);
-    if(key==="score"&&v!=null) display=String(v);
     if(key==="revTtm"||key==="opTtm") display=timelineNumber(v);
     const tip=key==="price"&&row.market.at ? ` title="${time(row.market.at)} 시세"`:"";
     return `<td${attr}${tip}${key==="opTtm"&&v<0?' class="neg"':""}>${display}</td>`;
@@ -165,7 +165,7 @@ el("rank-head").addEventListener("click",e=>{
   const m=Number(b.dataset.period)||period;
   descending=sortKey===b.dataset.order&&m===period ? !descending : b.dataset.order!=="name";
   period=m; sortKey=b.dataset.order;
-  if (![...el("sort").options].some(o=>o.value===sortKey)) el("sort").add(new Option(b.textContent.trim().replace(/^[▾▴] /,"")+"순",sortKey));
+  if (![...el("sort").options].some(o=>o.value===sortKey)) el("sort").add(new Option(b.textContent.trim()+"순",sortKey));
   el("sort").value=sortKey; renderRank();
 });
 el("stock-filter").addEventListener("change", () => changeStock(el("stock-filter").value));
@@ -221,12 +221,11 @@ function poll(update, interval) {
   document.addEventListener("visibilitychange", refresh);
 }
 async function baseline() {
-  const [snapshot, pos, scores] = await Promise.all([loadJson("data/snapshot.json"),
-    loadJson("data/positions.json").catch(()=>null), loadJson("data/stock-scores.json").catch(()=>null)]);
+  const [snapshot, pos] = await Promise.all([loadJson("data/snapshot.json"),
+    loadJson("data/positions.json").catch(()=>null)]);
   stocks = snapshot.stocks.filter(s=>s.kind==="KR");
   storeStocks(stocks.map(s=>({code:s.id,name:s.name})));
   if (pos) filings=filingsMap(pos);
-  if (scores) defaultScores=scores;
   el("market-source").textContent = "시세 및 기간 수익률은 종목표 기준, 구간 체결대금은 다음금융 기준. " +
     (pos?.period ? "TTM은 OpenDART "+pos.period+" 기준." : "TTM 공시 자료 확인 중.");
   renderRank();

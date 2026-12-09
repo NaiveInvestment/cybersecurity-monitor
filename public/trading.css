@@ -56,10 +56,13 @@
 #rank th, #rank td { white-space:nowrap; padding:4px 8px; height:27px; border-bottom:1px solid var(--line); }
 #rank thead tr.groups th { top:0; height:22px; padding:2px 5px; text-align:center; background:var(--surface-2); }
 #rank thead tr.cols th { top:22px; background:var(--surface-2); height:27px; }
-#rank thead th button { font-size:12px; color:var(--muted); }
+#rank thead th button { position:relative; padding-inline-start:9px; font-size:12px; color:var(--muted); }
+#rank .cols th[aria-sort] button::before { position:absolute; inset-inline-start:0; top:50%; transform:translateY(-50%); font-size:9px; line-height:1; }
+#rank .cols th[aria-sort="ascending"] button::before { content:"▴"; }
+#rank .cols th[aria-sort="descending"] button::before { content:"▾"; }
 #rank th[aria-sort] button { color:var(--brand); }
-#rank .groups th, #rank [data-field="price"], #rank [data-field="w1"], #rank [data-field="intraday"], #rank [data-field="revTtm"],
-#rank .cols :is([data-key="price"],[data-key="w1"],[data-key="intraday"],[data-key="revTtm"]) { border-left:1px solid var(--line-strong); }
+#rank .groups th, #rank [data-field="price"], #rank [data-field="w1"], #rank [data-field="current"], #rank [data-field="revTtm"],
+#rank .cols :is([data-key="price"],[data-key="w1"],[data-key="current"],[data-key="revTtm"]) { border-left:1px solid var(--line-strong); }
 #rank tbody th, #rank th[data-key="name"] { position:sticky; left:0; background:var(--surface); z-index:1; text-align:left; }
 #rank th[data-key="name"] { z-index:3; background:var(--surface-2); }
 #rank tbody tr:hover th, #rank tbody tr:hover td:not(.trade-return) { background:var(--surface-2); }
