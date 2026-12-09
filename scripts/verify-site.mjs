@@ -75,6 +75,10 @@ if (!failures.length) {
   check(kr.length === expected.size && new Set(kr.map(s => s.id)).size === expected.size &&
     kr.every(s => expected.has(s.id)), "국내 종목표와 구성 목록 불일치");
   check(gl.length >= 30, `해외 종목 수 ${gl.length}, 기대 30 이상`);
+  for (const stock of gl.filter(s => s.provider === "yahoo")) {
+    check(stock.q?.p > 0 && stock.q?.capKrw > 0 && stock.b?.w1 > 0 &&
+      stock.f?.unit === stock.cur && snapshot.fx[stock.cur] > 0, stock.id + " 현지 시세, 기준가 또는 통화 누락");
+  }
   const fill = (rows, test) => rows.filter(test).length / rows.length;
   check(fill(snapshot.stocks, (stock) => stock.q?.p > 0 && stock.q?.capKrw > 0) >= 0.95, "시세와 시가총액 채움률 95% 미만");
   check(fill(snapshot.stocks, (stock) => stock.b?.m1 > 0) >= 0.95, "일봉 기준가 채움률 95% 미만");

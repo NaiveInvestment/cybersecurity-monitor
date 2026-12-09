@@ -21,7 +21,7 @@ export function publicQuotes(payload, ids, now = Date.now()) {
       const ext = latestUsExtended({ p: row[0], at: row[5], st: row[6] }, [payload.usExt[id]], now);
       if (ext) usExt[id] = ext;
     }
-    if (row[7] === "kiwoom" || row[7] === "naver") quoteSources[id] = row[7];
+    if (row[7] === "kiwoom" || row[7] === "naver" || row[7] === "yahoo") quoteSources[id] = row[7];
   }
   if (!kiwoom && !naverFresh) return null;
   const idx={};

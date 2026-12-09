@@ -6,6 +6,7 @@
 import { fetchRealtime, fetchIndexRealtime } from "./naver.mjs";
 import { round } from "../public/lib/calc.js";
 import { krxDate } from "../public/lib/sector-index.js";
+import { regionalQuotes } from "./regional-markets.mjs";
 import { quoteMarket, selectNxtPremarket } from "../public/lib/quote-status.js";
 
 import { acceptUsQuote, latestUsExtended } from "../public/lib/us-session.js";
@@ -30,7 +31,8 @@ export class LocalLive {
   constructor({ universe, sectorCodes = [], feedUrl = "ws://127.0.0.1:8848/ws/quotes", pollMs = 10000, log = () => {} }) {
     this.stocks = universe.stocks;
     this.domestic = this.stocks.filter((stock) => stock.kind === "KR");
-    this.overseas = this.stocks.filter((stock) => stock.kind === "GL");
+    this.overseas = this.stocks.filter((stock) => stock.kind === "GL" && !stock.provider);
+    this.regional = this.stocks.filter(stock => stock.provider === "yahoo");
     this.domesticCodes = new Set(this.domestic.map((stock) => stock.code));
     this.sectorCodes = sectorCodes.filter((code) => !this.domesticCodes.has(code));
     this.sectorBase = null;
@@ -87,6 +89,7 @@ export class LocalLive {
     const jobs = [
       fetchRealtime("KR", this.domestic.map((stock) => stock.code), { includeNxtPreMarket: true })
         .then((quotes) => absorb(this.domestic, quotes)),
+      regionalQuotes(this.regional).then(quotes => absorb(this.regional, quotes)),
       fetchRealtime("GL", this.overseas.map((stock) => stock.code)).then((quotes) => absorb(this.overseas, quotes)),
       fetchIndexRealtime("KR", ["KOSPI", "KOSDAQ"]).then((quotes) => { Object.assign(this.idx, quotes); }),
       fetchIndexRealtime("GL", [".IXIC"]).then((quotes) => { if (quotes[".IXIC"]) this.idx.IXIC = quotes[".IXIC"]; }),
@@ -191,7 +194,7 @@ export class LocalLive {
         fromKiwoom += 1;
         if (!marketSuccessAt.KR || Date.parse(quote.at) > Date.parse(marketSuccessAt.KR)) marketSuccessAt.KR = quote.at;
       }
-      q[stock.id] = [quote.p, quote.chg, quote.cap, quote.capKrw, quote.tv, quote.at, quote.st, quote.src || "naver"];
+      q[stock.id] = [quote.p, quote.chg, quote.cap, quote.capKrw, quote.tv, quote.at, quote.st, quote.src || stock.provider || "naver"];
       if (quote.ext) usExt[stock.id] = quote.ext;
       if (quote.st !== "OPEN" && this.nxtPre[stock.id]) preIds.push(stock.id);
     }

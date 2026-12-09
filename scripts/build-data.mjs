@@ -6,6 +6,7 @@ import { loadUniverse, loadTrackedUniverse, quantumMembers, ROOT } from "../src/
 import { fetchRealtime, fetchIndexRealtime, fetchDaily, fetchFinance, mapLimit } from "../src/naver.mjs";
 import { returnBases, financeMetrics, round } from "../public/lib/calc.js";
 
+import { regionalSnapshot } from "../src/regional-markets.mjs";
 import { acceptsListingQuote } from "../public/lib/quote-status.js";
 
 const args = process.argv.slice(2);
@@ -15,6 +16,33 @@ const option = (name, fallback) => {
 };
 const outDir = option("--out", join(ROOT, "_site", "data"));
 const prevPath = option("--prev", null);
+
+const issuerReports = JSON.parse(readFileSync(new URL("../data/hardware-financials.json", import.meta.url), "utf8"));
+
+function reportedFinancials(stock, latest) {
+  const report = issuerReports[stock.id];
+  if (!report) return latest;
+  if (report.currency !== stock.cur) throw Error(stock.id + " 공시 통화 불일치");
+  const result = { ...latest, unit:stock.cur };
+  // Revenue-only quarterly releases and full-year/half-year income statements can end on different dates.
+  if (!result.ttmYm && result.revTtm != null) result.ttmYm = result.ym;
+  if (!result.ttmYm || result.ttmYm <= report.ttmEnd) {
+    result.ttmYm = report.ttmEnd;
+    result.revTtm = report.revenue;
+    result.opTtm = report.operatingIncome;
+    result.niTtm = report.netIncome;
+    result.opm = round(100 * result.opTtm / result.revTtm, 1);
+    result.ttmSource = report.sources[0];
+  }
+  const quarter = report.quarter;
+  if (quarter && (!result.ym || result.ym <= quarter.end)) {
+    result.ym = quarter.end;
+    result.rev = quarter.revenue;
+    result.yoy = quarter.priorRevenue > 0 ? round((quarter.revenue / quarter.priorRevenue - 1) * 100, 1) : null;
+    result.spark = [...(result.spark || []).filter(s => s.ym < quarter.end), { ym:quarter.end, v:quarter.revenue }].slice(-5);
+  }
+  return result;
+}
 
 const compact = (date) => date.toISOString().slice(0, 10).replaceAll("-", "");
 const now = new Date();
@@ -48,18 +76,21 @@ function median(values) {
 
 async function main() {
   const universe = loadTrackedUniverse();
+  const previous = prevPath && existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, "utf8")) : null;
+  const savedRegional = new Map((previous?.stocks || []).filter(s => s.provider === "yahoo").map(s => [s.id, s]));
   const listed = (stock) => acceptsListingQuote(stock.listingDate, now.toISOString());
   const domestic = universe.stocks.filter((stock) => stock.kind === "KR" && listed(stock));
   const overseas = universe.stocks.filter((stock) => stock.kind === "GL");
 
   const [quotesKr, quotesGl, indexKr, indexGl] = await Promise.all([
     fetchRealtime("KR", domestic.map((stock) => stock.code)),
-    fetchRealtime("GL", overseas.map((stock) => stock.code)),
+    fetchRealtime("GL", overseas.filter(s => !s.provider).map((stock) => stock.code)),
     fetchIndexRealtime("KR", universe.indices.filter((index) => index.kind === "KR").map((index) => index.code)),
     fetchIndexRealtime("GL", universe.indices.filter((index) => index.kind === "GL").map((index) => index.code)),
   ]);
 
   const details = await mapLimit(universe.stocks, 6, async (stock) => {
+    if (stock.provider === "yahoo") return regionalSnapshot(stock);
     if (!listed(stock)) return { history: [], finance: null };
     const [history, finance] = await Promise.all([
       fetchDaily(stock.kind, stock.code, range),
@@ -72,7 +103,8 @@ async function main() {
   const warnings = [];
   const excluded = [];
   const stocks = universe.stocks.map((stock, index) => {
-    const candidate = (stock.kind === "KR" ? quotesKr : quotesGl)[stock.code];
+    const saved = savedRegional.get(stock.id);
+    const candidate = details[index].value?.quote || saved?.q || (stock.kind === "KR" ? quotesKr : quotesGl)[stock.code];
     const quote = candidate && acceptsListingQuote(stock.listingDate, candidate.at) ? candidate : null;
     const detail = details[index].value;
     if (details[index].error) errors.push(`${stock.id} 일봉: ${details[index].error}`);
@@ -91,9 +123,10 @@ async function main() {
     const { aliases, code, finExclude, ...publicFields } = stock;
     return {
       ...publicFields,
+      ...(stock.kind === "GL" && aliases?.length ? { aliases } : {}),
       q: quote,
-      b: history.length ? returnBases(history, tradedDate(quote, history)) : null,
-      f: metrics ? { ...metrics, unit: finance.unit } : null,
+      b: history.length ? returnBases(history, tradedDate(quote, history)) : saved?.b || null,
+      f: reportedFinancials(stock, detail?.metrics || saved?.f || (metrics ? { ...metrics, unit: finance.unit } : null)),
     };
   });
 
@@ -132,11 +165,11 @@ async function main() {
   const coverage = coverageOf(mainStocks);
 
   // 채움률이 직전 산출물의 절반 아래로 떨어지면 실패시켜 직전 배포를 그대로 둔다.
-  if (prevPath && existsSync(prevPath)) {
-    const previous = JSON.parse(readFileSync(prevPath, "utf8")).coverage || {};
+  if (previous?.coverage) {
+    const priorCoverage = previous.coverage;
     for (const key of ["quote", "history", "revenue", "ttm"]) {
-      if (previous[key] > 0 && coverage[key] < previous[key] / 2) {
-        throw new Error(`채움률 급락: ${key} ${previous[key]} → ${coverage[key]}. 직전 산출물을 유지한다.`);
+      if (priorCoverage[key] > 0 && coverage[key] < priorCoverage[key] / 2) {
+        throw new Error(`채움률 급락: ${key} ${priorCoverage[key]} → ${coverage[key]}. 직전 산출물을 유지한다.`);
       }
     }
   }
@@ -144,7 +177,7 @@ async function main() {
 
   const snapshot = {
     generatedAt: now.toISOString(),
-    source: "네이버 금융",
+    source: "네이버 금융, Yahoo Finance",
     universeAsOf: universe.asOf,
     segments: universe.segments,
     countries: universe.countries,

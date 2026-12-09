@@ -10,7 +10,7 @@ export function listingPriceLabel(listingDate, now = Date.now()) {
 
 export function quoteMarket(stock) {
   if (stock.kind === "KR") return "KR";
-  return stock.market === "TSE" ? "JP" : "US";
+  return ({ TSE: "JP", TPEx: "TW", Xetra: "DE", "Euronext Paris": "FR" })[stock.market] || "US";
 }
 
 export function isNxtPremarket(timestamp) {
@@ -32,7 +32,7 @@ export function selectNxtPremarket(quotes, ids, now = Date.now()) {
   return Object.keys(selected).length ? selected : null;
 }
 
-const names = { KR: "국내", JP: "일본", US: "미국" };
+const names = { KR: "국내", JP: "일본", US: "미국", FR: "프랑스", DE: "독일", TW: "대만" };
 
 export function quoteStatus(stocks, payload, now = Date.now()) {
   const open = new Map();

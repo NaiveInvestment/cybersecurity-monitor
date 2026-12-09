@@ -2,7 +2,7 @@ import { stockScore, bindScores } from "./lib/stock-scores.js";
 // 종목 페이지: 스냅샷을 그리고, 배포본에서는 live 브랜치의 시세를 덧씌운다.
 import { capWeightedReturn, pct, valuation, mean } from "./lib/calc.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
-import { acceptsListingQuote, listingPriceLabel, isNxtPremarket, quoteStatus, selectNxtPremarket } from "./lib/quote-status.js";
+import { acceptsListingQuote, listingPriceLabel, quoteMarket, isNxtPremarket, quoteStatus, selectNxtPremarket } from "./lib/quote-status.js";
 import { financialRow, annualValuation, filingSummary } from "./lib/financials.js";
 import {timelinePeriods,timelineValues,timelineNumber,trendSvg} from "./lib/financial-timeline.js";
 import { esc, fmtEok, fmtLocalMillion, fmtPrice, fmtPct, signClass, fmtKst, loadJson, initTheme } from "./common.js";
@@ -57,7 +57,13 @@ function derive(stock) {
   };
 }
 
-const money = (stock, d, key) => (state.cur === "krw" || stock.kind === "KR" ? fmtEok(d[key]) : fmtLocalMillion(d[`${key}Local`], stock.cur));
+function money(stock, d, key) {
+  const value = state.cur === "krw" || stock.kind === "KR" ? fmtEok(d[key]) : fmtLocalMillion(d[key + "Local"], stock.cur);
+  if (stock.f?.ttmSource && key.endsWith("Ttm")) {
+    return '<span title="' + esc(stock.f.ttmYm + ' 기준 기업 공시') + '">' + value + '</span>';
+  }
+  return value;
+}
 
 function periodReturnCell(value) {
   const html = fmtPct(value);
@@ -113,7 +119,7 @@ function priceCell(stock, price, session, at, shortLabel, direction) {
   const today = stamp && stamp.slice(0, 5) === fmtKst(Date.now()).slice(0, 5);
   const when = stamp ? (today ? stamp.slice(6) : stamp.slice(0, 5).replace("-", "/")) : "";
   const caption = when ? `<small class="quote-session">${esc([shortLabel, when].filter(Boolean).join(" "))}</small>` : "";
-  const title = [session, stamp && `마지막 체결 ${stamp} KST`, "네이버 금융에서 열기"].filter(Boolean).join(", ");
+  const title = [session, stamp && `마지막 체결 ${stamp} KST`, stock.provider === "yahoo" ? "Yahoo Finance에서 열기" : "네이버 금융에서 열기"].filter(Boolean).join(", ");
   return { html: `<a class="quote" href="${esc(stock.url)}" target="_blank" rel="noopener" title="${esc(title)}">${fmtPrice(price, stock.cur)}${caption}</a>`,
     cls: direction ? "flash-" + direction : "" };
 }
@@ -211,7 +217,7 @@ function financialColumns() {
   $('#financial-horizon').closest('label').hidden=!active;
   const domesticBasis = filingPeriod ? `국내 TTM OpenDART ${filingPeriod}` : '국내 TTM 공시 자료 없음';
   const baseNote = state.view === 'GL' ? '해외 실적은 최근 확정 분기와 TTM'
-    : state.view === 'ALL' ? `${domesticBasis}, 해외 TTM 및 분기 자료 네이버`
+    : state.view === 'ALL' ? `${domesticBasis}, 해외 실적은 기업 공시, 네이버 금융, Yahoo Finance 기준`
     : domesticBasis;
   const financeNote = active
     ? `${baseNote}, 연간 확정 OpenDART, 추정 ConsenDB ${financials.workbookBaseDate}`
@@ -528,14 +534,14 @@ function applyLive(live, force = false) {
     const row = live.q[stock.id];
     if (!row || !acceptsListingQuote(stock.listingDate, row[5])) continue;
     const [p, chg, cap, capKrw, tv, at, st, localSource] = row;
-    const usListed = stock.kind === "GL" && stock.market !== "TSE";
+    const usListed = quoteMarket(stock) === "US";
     if (usListed && !acceptUsQuote(stock.q, { at, st, ext: live.usExt?.[stock.id] })) continue;
-    if (!usListed && !force && stock.q?.at && Date.parse(at) < Date.parse(stock.q.at)) continue;
+    if (!usListed && (!force || stock.provider) && stock.q?.at && Date.parse(at) < Date.parse(stock.q.at)) continue;
     const ext = usListed && latestUsExtended({ p, at, st }, [stock.q?.ext, live.usExt?.[stock.id]]);
     const previousPrice = stock.q?.ext?.p ?? stock.q?.p;
     const displayedPrice = ext?.p ?? p;
     if (previousPrice != null && displayedPrice !== previousPrice) flash.set(stock.id, displayedPrice > previousPrice ? "up" : "down");
-    const src = live.quoteSources?.[stock.id] || localSource || (!live.source ? "naver" : null);
+    const src = live.quoteSources?.[stock.id] || localSource || stock.provider || (!live.source ? "naver" : null);
     stock.q = { p, chg, cap, capKrw, tv, at, st, src, ...(ext ? { ext } : {}) };
   }
   for (const [id, quote] of Object.entries(live.idx || {})) {
@@ -561,7 +567,7 @@ function refreshStatus() {
 
 function restoreCloudQuotes(cloud) {
   for (const stock of snapshot.stocks) {
-    if (stock.kind === "GL" && stock.market !== "TSE" && stock.q?.at) continue;
+    if (quoteMarket(stock) === "US" && stock.q?.at) continue;
     stock.q = structuredClone(baseQuotes[stock.id]);
   }
   state.liveRev = null;

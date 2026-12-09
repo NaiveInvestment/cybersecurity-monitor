@@ -25,9 +25,11 @@ export function fmtEok(value) {
 }
 
 // 현지 통화 백만 단위 값을 "$1,471M", "$231.2B", "¥290.7B"로.
+const currencySymbols = { USD:"$", JPY:"¥", EUR:"€", TWD:"NT$" };
+
 export function fmtLocalMillion(value, cur) {
   if (value == null) return "-";
-  const symbol = cur === "JPY" ? "¥" : "$";
+  const symbol = currencySymbols[cur] || cur + " ";
   const sign = value < 0 ? "-" : "";
   const abs = Math.abs(value);
   if (abs >= 1e5) return `${sign}${symbol}${number(abs / 1e3)}<span class="unit">B</span>`;
@@ -39,7 +41,7 @@ export function fmtPrice(value, cur) {
   if (value == null) return "-";
   if (cur === "KRW") return number(value);
   if (cur === "JPY") return `¥${number(value)}`;
-  return `$${number(value, 2)}`;
+  return (currencySymbols[cur] || cur + " ") + number(value, 2);
 }
 
 export function fmtPct(value, digits = 1) {

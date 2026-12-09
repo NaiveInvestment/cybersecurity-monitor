@@ -40,7 +40,12 @@
   "US": "미국",
   "IL": "이스라엘",
   "JP": "일본",
-  "CA": "캐나다"
+  "CA": "캐나다",
+  "FR": "프랑스",
+  "DE": "독일",
+  "NL": "네덜란드",
+  "CH": "스위스",
+  "TW": "대만"
  },
  "indices": [
   {
@@ -877,7 +882,9 @@
    "seg": "embedded",
    "desc": "보안 반도체, 양자내성암호 칩",
    "aliases": [
-    "SEALSQ Corp"
+    "SEALSQ Corp",
+    "실스큐",
+    "실즈큐"
    ]
   },
   {
@@ -925,6 +932,111 @@
    "aliases": [
     "GlobalSign",
     "GMO GlobalSign"
+   ]
+  },
+  {
+   "symbol": "HO",
+   "yahoo": "HO.PA",
+   "name": "탈레스",
+   "nameEn": "Thales",
+   "market": "Euronext Paris",
+   "country": "FR",
+   "cur": "EUR",
+   "seg": "embedded",
+   "desc": "Luna HSM을 통한 암호키 생성과 보관",
+   "aliases": [
+    "탈레스 그룹",
+    "탈레스그룹"
+   ]
+  },
+  {
+   "symbol": "NXPI",
+   "reuters": "NXPI.O",
+   "name": "NXP 세미콘덕터",
+   "nameEn": "NXP Semiconductors",
+   "market": "NASDAQ",
+   "country": "NL",
+   "cur": "USD",
+   "seg": "embedded",
+   "desc": "EdgeLock 보안칩과 기기 인증",
+   "aliases": [
+    "NXP",
+    "엔엑스피"
+   ]
+  },
+  {
+   "symbol": "IFX",
+   "yahoo": "IFX.DE",
+   "name": "인피니언",
+   "nameEn": "Infineon Technologies",
+   "market": "Xetra",
+   "country": "DE",
+   "cur": "EUR",
+   "seg": "embedded",
+   "desc": "OPTIGA 보안칩과 하드웨어 기반 기기 인증",
+   "aliases": [
+    "인피니온",
+    "Infineon"
+   ]
+  },
+  {
+   "symbol": "STM",
+   "reuters": "STM",
+   "name": "ST마이크로일렉트로닉스",
+   "nameEn": "STMicroelectronics",
+   "market": "NYSE",
+   "country": "CH",
+   "cur": "USD",
+   "seg": "embedded",
+   "desc": "STSAFE 보안칩과 기기 인증",
+   "aliases": [
+    "ST마이크로",
+    "ST 마이크로 일렉트로닉스"
+   ]
+  },
+  {
+   "symbol": "MCHP",
+   "reuters": "MCHP.O",
+   "name": "마이크로칩 테크놀로지",
+   "nameEn": "Microchip Technology",
+   "market": "NASDAQ",
+   "country": "US",
+   "cur": "USD",
+   "seg": "embedded",
+   "desc": "CryptoAuthentication 보안칩과 기기 인증",
+   "aliases": [
+    "마이크로칩",
+    "마이크로칩 테크놀러지"
+   ]
+  },
+  {
+   "symbol": "3529",
+   "yahoo": "3529.TWO",
+   "name": "이메모리",
+   "nameEn": "eMemory Technology",
+   "market": "TPEx",
+   "country": "TW",
+   "cur": "TWD",
+   "seg": "embedded",
+   "desc": "NeoPUF와 자회사 PUFsecurity의 반도체 보안 IP",
+   "aliases": [
+    "eMemory",
+    "PUFsecurity",
+    "실리콘 지문"
+   ]
+  },
+  {
+   "symbol": "RMBS",
+   "reuters": "RMBS.O",
+   "name": "램버스",
+   "nameEn": "Rambus",
+   "market": "NASDAQ",
+   "country": "US",
+   "cur": "USD",
+   "seg": "embedded",
+   "desc": "반도체 설계에 내장하는 하드웨어 신뢰 기반(Root of Trust) IP",
+   "aliases": [
+    "램부스"
    ]
   }
  ]

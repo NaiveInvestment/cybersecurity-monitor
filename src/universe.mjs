@@ -41,9 +41,10 @@ export function loadUniverse(path = new URL("../universe.json", import.meta.url)
       url: `https://m.stock.naver.com/domestic/stock/${row.code}/total`,
     })),
     ...raw.overseas.map((row) => ({
-      id: row.symbol, kind: "GL", code: row.reuters, name: row.name, nameEn: row.nameEn, market: row.market,
+      id: row.symbol, kind: "GL", code: row.yahoo || row.reuters, name: row.name, nameEn: row.nameEn, market: row.market,
       country: row.country, cur: row.cur, seg: row.seg, desc: row.desc, aliases: row.aliases || [], finExclude: row.finExclude || null,
-      url: `https://m.stock.naver.com/worldstock/stock/${row.reuters}/total`,
+      ...(row.yahoo && { provider: "yahoo" }),
+      url: row.yahoo ? "https://finance.yahoo.com/quote/" + encodeURIComponent(row.yahoo) + "/" : `https://m.stock.naver.com/worldstock/stock/${row.reuters}/total`,
     })),
   ];
   const ids = new Set();

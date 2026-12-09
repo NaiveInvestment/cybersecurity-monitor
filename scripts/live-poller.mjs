@@ -5,7 +5,8 @@ import { writeFileSync } from "node:fs";
 import { comparisonSectorCodes, loadTrackedUniverse, loadUniverse } from "../src/universe.mjs";
 import { fetchRealtime, fetchIndexRealtime } from "../src/naver.mjs";
 import { publicSectorSnapshot } from "../src/public-relay.mjs";
-import { selectNxtPremarket } from "../public/lib/quote-status.js";
+import { regionalQuotes } from "../src/regional-markets.mjs";
+import { quoteMarket, selectNxtPremarket } from "../public/lib/quote-status.js";
 import { activeSessions, minutesToNextSession } from "../src/sessions.mjs";
 import { configureBot, pushOrphan } from "../src/git-orphan.mjs";
 
@@ -25,8 +26,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const universe = loadTrackedUniverse();
 const groups = {
   kr: universe.stocks.filter((stock) => stock.kind === "KR"),
+  regional: universe.stocks.filter(stock => stock.provider === "yahoo"),
   jp: universe.stocks.filter((stock) => stock.kind === "GL" && stock.country === "JP"),
-  us: universe.stocks.filter((stock) => stock.kind === "GL" && stock.country !== "JP"),
+  us: universe.stocks.filter((stock) => stock.kind === "GL" && quoteMarket(stock) === "US"),
 };
 const collectTrading = createTradingQuotes(groups.kr);
 const krCodes = groups.kr.map((stock) => stock.code);
@@ -52,7 +54,7 @@ function absorb(stocks, quotes) {
   for (const stock of stocks) {
     const quote = quotes[stock.code];
     if (!quote) continue;
-    if (stock.kind === "GL" && stock.market !== "TSE") {
+    if (quoteMarket(stock) === "US") {
       const prior = state.q[stock.id];
       if (!acceptUsQuote({ at: prior?.[5], st: prior?.[6] }, quote)) continue;
       const ext = latestUsExtended(quote, [state.usExt[stock.id], quote.ext]);
@@ -64,7 +66,7 @@ function absorb(stocks, quotes) {
 }
 
 async function tick(sessions) {
-  const jobs = [];
+  const jobs = [regionalQuotes(groups.regional).then(quotes => absorb(groups.regional, quotes))];
   if (sessions.kr) jobs.push(Promise.resolve(collectTrading()).then(data => { state.trading = data; }).catch(() => {}));
   const kr = sessions.kr ? fetchRealtime("KR", krCodes, { includeNxtPreMarket: true }) : null;
   if (kr) jobs.push(kr.then((quotes) => {

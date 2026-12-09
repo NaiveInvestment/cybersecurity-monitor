@@ -339,9 +339,10 @@
       "name": "이니텍",
       "role": "iam",
       "other": [
-        "data"
+        "data",
+        "hardware"
       ],
-      "product": "INISAFE 금융 인증, 암호화",
+      "product": "INISAFE 금융 인증, Paccel 서버 HSM과 키 관리",
       "issues": {
         "auth": "direct"
       },

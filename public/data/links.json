@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-01",
+  "asOf": "2026-12-10",
   "note": "해외 종목은 제품 기능별로, 국내 종목은 밸류체인의 주력 및 관련 기능별로 분류한다. 양자보안은 제품과 공시 근거로 별도 분류한다.",
   "groups": [
     {
@@ -60,7 +60,7 @@
     {
       "id": "hardware",
       "label": "보안칩과 차량보안",
-      "desc": "보안칩과 차량 소프트웨어의 암호화, 기기 인증"
+      "desc": "보안칩과 보안 IP, HSM을 이용한 기기 인증, 차량 보안과 암호키 관리"
     },
     {
       "id": "services",
@@ -205,6 +205,27 @@
     ],
     "3788": [
       "iam"
+    ],
+    "HO": [
+      "hardware"
+    ],
+    "NXPI": [
+      "hardware"
+    ],
+    "IFX": [
+      "hardware"
+    ],
+    "STM": [
+      "hardware"
+    ],
+    "MCHP": [
+      "hardware"
+    ],
+    "3529": [
+      "hardware"
+    ],
+    "RMBS": [
+      "hardware"
     ]
   },
   "domesticTheme": {

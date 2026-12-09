@@ -1,3 +1,4 @@
+import { quoteMarket } from "./lib/quote-status.js";
 import { esc, fmtKst, fmtPct, initTheme, loadJson } from "./common.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
 import { PERIODS, buildGroups, rankGroups, stockMatcher } from "./lib/links.js";
@@ -124,7 +125,7 @@ function render() {
     filterNote.hidden = !match;
     filterNote.innerHTML = match ? `<span>${esc(filterText)}</span><button type="button" data-clear>전체 보기</button>` : "";
   }
-  const us = latestAt((stock) => stock.kind !== "KR" && stock.market !== "TSE");
+  const us = latestAt((stock) => quoteMarket(stock) === "US");
   const kr = latestAt((stock) => stock.kind === "KR");
   const time = `시세 미국 ${fmtKst(us)}, 국내 ${fmtKst(kr)}`;
   if (timeLabel.textContent !== time) timeLabel.textContent = time;

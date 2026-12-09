@@ -74,6 +74,6 @@ export function stockMatcher(query, stocksById) {
   return (id) => {
     const stock = stocksById.get(id);
     if (!stock) return false;
-    return [stock.name, stock.nameEn, stock.id].some((value) => value && fold(value).includes(needle));
+    return [stock.name, stock.nameEn, stock.id, ...(stock.aliases || [])].some((value) => value && fold(value).includes(needle));
   };
 }

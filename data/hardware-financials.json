@@ -1,0 +1,114 @@
+{
+  "HO": {
+    "currency": "EUR",
+    "ttmEnd": "2026-06",
+    "revenue": 22820.5,
+    "operatingIncome": 2317,
+    "netIncome": 1495.8,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 5473,
+      "priorRevenue": 4991
+    },
+    "sources": [
+      "https://echanges.dila.gouv.fr/OPENDATA/AMF/125/2026/07/FC125639159_20260724.pdf",
+      "https://echanges.dila.gouv.fr/OPENDATA/AMF/ECO/2026/10/FCECO083519_20261022.pdf#page=8"
+    ]
+  },
+  "IFX": {
+    "currency": "EUR",
+    "ttmEnd": "2026-09",
+    "revenue": 16353,
+    "operatingIncome": 2214,
+    "netIncome": 1512,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 4706,
+      "priorRevenue": 3943
+    },
+    "sources": [
+      "https://www.infineon.com/assets/row/public/documents/corporate/press/2026/infpr202611-025e.pdf#page=7",
+      "https://www.infineon.com/assets/row/public/documents/corporate/investors/annual-reports/2026/2026-annual-report-v01-00-en.pdf"
+    ]
+  },
+  "NXPI": {
+    "currency": "USD",
+    "ttmEnd": "2026-09",
+    "revenue": 13798,
+    "operatingIncome": 4548,
+    "netIncome": 3228,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 3786,
+      "priorRevenue": 3173
+    },
+    "sources": [
+      "https://www.sec.gov/Archives/edgar/data/1413447/000141344726000059/nxpi-20260927.htm",
+      "https://data.sec.gov/api/xbrl/companyfacts/CIK0001413447.json"
+    ]
+  },
+  "STM": {
+    "currency": "USD",
+    "ttmEnd": "2026-09",
+    "revenue": 13668,
+    "operatingIncome": 750,
+    "netIncome": 520,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 3757,
+      "priorRevenue": 3187
+    },
+    "sources": [
+      "https://www.sec.gov/Archives/edgar/data/932787/000093278726000094/stm-6k_q3x2026.htm",
+      "https://investors.st.com/node/17851/pdf"
+    ]
+  },
+  "MCHP": {
+    "currency": "USD",
+    "ttmEnd": "2026-09",
+    "revenue": 5603.4,
+    "operatingIncome": 1170.4,
+    "netIncome": 838.1,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 1621.5,
+      "priorRevenue": 1140.4
+    },
+    "sources": [
+      "https://ir.microchip.com/sec-filings/all-sec-filings/content/0000827054-26-000062/mchp-20260930.htm",
+      "https://data.sec.gov/api/xbrl/companyfacts/CIK0000827054.json"
+    ]
+  },
+  "RMBS": {
+    "currency": "USD",
+    "ttmEnd": "2026-09",
+    "revenue": 796.107,
+    "operatingIncome": 288.967,
+    "netIncome": 265.868,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 218.289,
+      "priorRevenue": 178.513
+    },
+    "sources": [
+      "https://investor.rambus.com/press-releases/press-release-details/2026/Rambus-Reports-Third-Quarter-2026-Financial-Results/default.aspx",
+      "https://data.sec.gov/api/xbrl/companyfacts/CIK0000917273.json"
+    ]
+  },
+  "3529": {
+    "currency": "TWD",
+    "ttmEnd": "2026-09",
+    "revenue": 4449.172,
+    "operatingIncome": 2728.83,
+    "netIncome": 2378.149,
+    "quarter": {
+      "end": "2026-09",
+      "revenue": 1210.19,
+      "priorRevenue": 952.422
+    },
+    "sources": [
+      "https://www.ememory.com.tw/Content/Upload/files/Webcastconference/2026/Q3/2026%20Q3%20Investor%20Conference%20Presentation%20Material_20261113_zh.pdf#page=6",
+      "https://www.ememory.com.tw/Content/Upload/files/Webcastconference/2025/Q4/2025%20Q4%20Management%20Report_20260211_combined.pdf#page=1"
+    ]
+  }
+}
