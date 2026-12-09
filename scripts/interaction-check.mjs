@@ -120,13 +120,16 @@ try {
   // ---- 종목 페이지, 데스크톱 ----
   await open("index.html");
   let table = await evaluate(TABLE);
-  check(table.count === 36, `국내 보기 행 수 ${table.count}`);
+  const { stocks } = JSON.parse(await readFile(join(root, "data", "snapshot.json"), "utf8"));
+  const domesticCount = stocks.filter(s => s.kind === "KR").length;
+  const overseasCount = stocks.filter(s => s.kind === "GL").length;
+  check(table.count === domesticCount, `국내 보기 행 수 ${table.count}`);
   check(table.sorted.includes("시가총액:descending"), `기본 정렬 ${table.sorted}`);
   check(await evaluate("document.querySelector('#table-mode')===null&&document.querySelector('[data-sort=price]')!==null&&document.querySelector('[data-sort=ytd]')!==null"),'첫 화면이 시세, 수익률이 아님');
   check(!table.overflow && table.wrapOverflow, "국내 전체 실적 열이 표 안에서 좌우로 이어지지 않음");
   check(/억|조/.test(table.capCell), `시가총액 표기 ${table.capCell}`);
   const kpi = await evaluate("[...document.querySelectorAll('.kpi')].map((el) => el.textContent.replace(/\\s+/g, ' ').trim())");
-  check(kpi.length === 2 && kpi[0].includes("36종목") && kpi[1].includes("36종목") && kpi.every((text) => text.includes("차이(%p)")), "요약 띠 구성 오류");
+  check(kpi.length === 2 && kpi[0].includes(`${domesticCount}종목`) && kpi[1].includes(`${overseasCount}종목`) && kpi.every((text) => text.includes("차이(%p)")), "요약 띠 구성 오류");
   check(/시세 \d\d-\d\d \d\d:\d\d KST/.test(await evaluate("document.querySelector('#status-text').textContent")), "기준 시각 표시 없음");
   await evaluate("document.querySelector('.grid tbody tr:last-child').scrollIntoView({block:'end',inline:'nearest'})");
   check(await evaluate("scrollY>0&&document.querySelector('.grid tbody tr:last-child').getBoundingClientRect().bottom<=innerHeight+1"),'페이지 세로 스크롤로 마지막 종목에 도달하지 못함');
@@ -138,7 +141,7 @@ try {
 
   await click('#view-switch [data-view="GL"]');
   table = await evaluate(TABLE);
-  check(table.count === 36, `해외 보기 행 수 ${table.count}`);
+  check(table.count === overseasCount, `해외 보기 행 수 ${table.count}`);
   check(!table.overflow && !table.wrapOverflow, "1440 해외 보기에서 가로 넘침");
   await shot("index-desktop-overseas-krw");
   await click('#cur-switch [data-cur="local"]');
@@ -151,7 +154,7 @@ try {
 
   await click('#view-switch [data-view="ALL"]');
   table = await evaluate(TABLE);
-  check(table.count === 72, `전체 보기 행 수 ${table.count}`);
+  check(table.count === stocks.length, `전체 보기 행 수 ${table.count}`);
   check(!table.overflow && !table.wrapOverflow, "1440 전체 보기에서 가로 넘침");
   await click('#view-switch [data-view="GL"]');
   await click('[data-sort="yoy"]');

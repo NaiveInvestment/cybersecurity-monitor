@@ -277,6 +277,14 @@
         "label": "플랜티넷 사업보고서",
         "url": "https://www.plantynet.com/upload/bbs/attach/310_20240326103701.pdf"
       }
+    },
+    "153460": {
+      "product": "All-IP 통신망 보안과 세션 경계 제어",
+      "connection": "IP 기반 음성 통신망의 세션과 접속을 보호합니다.",
+      "evidence": {
+        "label": "네이블 제품 및 사업",
+        "url": "https://kind.krx.co.kr/external/2026/05/14/000459/20260514001021/11013.htm"
+      }
     }
   },
   "endpoint": {
@@ -475,6 +483,14 @@
         "label": "한컴위드 제품",
         "url": "https://www.hancomwith.com/secure/data02.php"
       }
+    },
+    "333050": {
+      "product": "Mpower 문서 보안과 내부정보 유출 방지",
+      "connection": "Mpower로 기업 문서를 중앙에서 관리하고 유출을 방지합니다.",
+      "evidence": {
+        "label": "이노테나 제품 및 사업",
+        "url": "https://www.mocomsys.com/solutions/security"
+      }
     }
   },
   "soc": {
@@ -556,6 +572,22 @@
       "evidence": {
         "label": "이글루 관제",
         "url": "https://www.igloo.co.kr/service/security-control/"
+      }
+    },
+    "424760": {
+      "product": "FOCS 방화벽 정책 관리와 보안 관제",
+      "connection": "FOCS로 여러 방화벽의 정책을 통합 관리합니다.",
+      "evidence": {
+        "label": "벨로크 제품 및 사업",
+        "url": "https://kind.krx.co.kr/external/2026/05/14/000535/20260514001212/11013.htm"
+      }
+    },
+    "049480": {
+      "product": "보안 관제와 네트워크 보안 솔루션",
+      "connection": "고객의 보안 장비를 모니터링하고 위협을 분석하는 관제 서비스를 제공합니다.",
+      "evidence": {
+        "label": "오픈베이스 제품 및 사업",
+        "url": "https://www.openbase.co.kr/html/18"
       }
     }
   },
@@ -674,6 +706,14 @@
       "evidence": {
         "label": "페스카로 전장 제어기",
         "url": "https://www.fescaro.com/en/product/car_control_overview.php"
+      }
+    },
+    "317120": {
+      "product": "차량 통신용 인증 보안칩과 하드웨어 보안 모듈",
+      "connection": "RS2522 보안칩이 차량 간 통신에서 전자서명을 처리합니다.",
+      "evidence": {
+        "label": "라닉스 제품 및 사업",
+        "url": "https://ranix.co.kr/architecture/SDV_HSM.pdf"
       }
     }
   },

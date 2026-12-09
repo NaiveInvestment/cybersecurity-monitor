@@ -1760,6 +1760,211 @@
           "scope": "total"
         }
       }
+    },
+    {
+      "id": "424760",
+      "name": "벨로크",
+      "role": "soc",
+      "other": [],
+      "product": "FOCS 방화벽 정책 관리와 보안 관제",
+      "issues": {},
+      "note": "FOCS로 여러 방화벽의 정책을 통합 관리합니다.",
+      "source": "https://kind.krx.co.kr/external/2026/05/14/000535/20260514001212/11013.htm",
+      "finance": {
+        "name": "벨로크",
+        "basis": "OFS",
+        "quarterReceipt": "20261113001148",
+        "annualReceipt": "20260318000778",
+        "rev": {
+          "quarter": 6065170566,
+          "currentYtd": 16117314579,
+          "priorYtd": 20405142133,
+          "priorYear": 35382252329,
+          "account": "매출액",
+          "annualAccount": "매출액"
+        },
+        "op": {
+          "quarter": -50825676,
+          "currentYtd": -1484790421,
+          "priorYtd": -1304969035,
+          "priorYear": 877307139,
+          "account": "영업이익(손실)",
+          "annualAccount": "영업이익(손실)"
+        },
+        "ni": {
+          "quarter": -622567244,
+          "currentYtd": -712119860,
+          "priorYtd": 154030439,
+          "priorYear": 2125074124,
+          "account": "당기순이익(손실)",
+          "annualAccount": "당기순이익(손실)",
+          "scope": "total"
+        }
+      }
+    },
+    {
+      "id": "317120",
+      "name": "라닉스",
+      "role": "hardware",
+      "other": [],
+      "product": "차량 통신용 인증 보안칩과 하드웨어 보안 모듈",
+      "issues": {},
+      "note": "RS2522 보안칩이 차량 간 통신에서 전자서명을 처리합니다.",
+      "source": "https://ranix.co.kr/architecture/SDV_HSM.pdf",
+      "finance": {
+        "name": "라닉스",
+        "basis": "CFS",
+        "quarterReceipt": "20261116001434",
+        "annualReceipt": "20260318000717",
+        "rev": {
+          "quarter": 1490308002,
+          "currentYtd": 4990195774,
+          "priorYtd": 5682288039,
+          "priorYear": 7467703331,
+          "account": "영업수익",
+          "annualAccount": "영업수익"
+        },
+        "op": {
+          "quarter": -667535411,
+          "currentYtd": -3787290741,
+          "priorYtd": -4298227006,
+          "priorYear": -6051812572,
+          "account": "영업이익(손실)",
+          "annualAccount": "영업이익(손실)"
+        },
+        "ni": {
+          "quarter": -961406545,
+          "currentYtd": -4909621458,
+          "priorYtd": -5570894244,
+          "priorYear": -7772020734,
+          "account": "당기순이익(손실)",
+          "annualAccount": "당기순이익(손실)",
+          "scope": "total"
+        }
+      }
+    },
+    {
+      "id": "333050",
+      "name": "이노테나",
+      "role": "data",
+      "other": [],
+      "product": "Mpower 문서 보안과 내부정보 유출 방지",
+      "issues": {},
+      "note": "Mpower로 기업 문서를 중앙에서 관리하고 유출을 방지합니다.",
+      "source": "https://www.mocomsys.com/solutions/security",
+      "finance": {
+        "name": "이노테나",
+        "basis": "OFS",
+        "quarterReceipt": "20261116000035",
+        "annualReceipt": "20260319000465",
+        "rev": {
+          "quarter": 7960806608,
+          "currentYtd": 21515852359,
+          "priorYtd": 21857647708,
+          "priorYear": 29954275384,
+          "account": "매출액",
+          "annualAccount": "매출액"
+        },
+        "op": {
+          "quarter": 424888719,
+          "currentYtd": 1479803143,
+          "priorYtd": 1836581841,
+          "priorYear": 1968728750,
+          "account": "영업이익",
+          "annualAccount": "영업이익"
+        },
+        "ni": {
+          "quarter": 275653237,
+          "currentYtd": 1449600180,
+          "priorYtd": 1923783211,
+          "priorYear": 2148339960,
+          "account": "분기순이익",
+          "annualAccount": "당기순이익",
+          "scope": "total"
+        }
+      }
+    },
+    {
+      "id": "153460",
+      "name": "네이블",
+      "role": "net",
+      "other": [],
+      "product": "All-IP 통신망 보안과 세션 경계 제어",
+      "issues": {},
+      "note": "IP 기반 음성 통신망의 세션과 접속을 보호합니다.",
+      "source": "https://kind.krx.co.kr/external/2026/05/14/000459/20260514001021/11013.htm",
+      "finance": {
+        "name": "네이블",
+        "basis": "OFS",
+        "quarterReceipt": "20261113000097",
+        "annualReceipt": "20260310002871",
+        "rev": {
+          "quarter": 4421956226,
+          "currentYtd": 10726619659,
+          "priorYtd": 11781588468,
+          "priorYear": 19189105647,
+          "account": "매출액",
+          "annualAccount": "매출액"
+        },
+        "op": {
+          "quarter": -484641999,
+          "currentYtd": -2157171442,
+          "priorYtd": 1179398980,
+          "priorYear": 2612476125,
+          "account": "영업이익(손실)",
+          "annualAccount": "영업이익(손실)"
+        },
+        "ni": {
+          "quarter": -268665121,
+          "currentYtd": -1524625399,
+          "priorYtd": 1505876369,
+          "priorYear": 2519056847,
+          "account": "당기순이익(손실)",
+          "annualAccount": "당기순이익(손실)",
+          "scope": "total"
+        }
+      }
+    },
+    {
+      "id": "049480",
+      "name": "오픈베이스",
+      "role": "soc",
+      "other": [],
+      "product": "보안 관제와 네트워크 보안 솔루션",
+      "issues": {},
+      "note": "고객의 보안 장비를 모니터링하고 위협을 분석하는 관제 서비스를 제공합니다.",
+      "source": "https://www.openbase.co.kr/html/18",
+      "finance": {
+        "name": "오픈베이스",
+        "basis": "CFS",
+        "quarterReceipt": "20261116001342",
+        "annualReceipt": "20260814003200",
+        "rev": {
+          "quarter": 97756678444,
+          "currentYtd": 216711525164,
+          "priorYtd": 138954587775,
+          "priorYear": 233127039094,
+          "account": "수익",
+          "annualAccount": "수익(매출액)"
+        },
+        "op": {
+          "quarter": 3718927511,
+          "currentYtd": 7187928802,
+          "priorYtd": 1797532810,
+          "priorYear": 7921212000,
+          "account": "영업이익(손실)",
+          "annualAccount": "영업이익(손실)"
+        },
+        "ni": {
+          "quarter": 3950894753,
+          "currentYtd": 10302489741,
+          "priorYtd": 3656095855,
+          "priorYear": 7255315586,
+          "account": "지배주주지분",
+          "annualAccount": "지배기업의 소유주에게 귀속되는 당기순이익(손실)",
+          "scope": "parent"
+        }
+      }
     }
   ]
 }

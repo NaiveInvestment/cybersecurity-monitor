@@ -20,17 +20,19 @@ test('financial timeline: actual and estimate periods chronologically, no 2028 g
  assert.deepEqual(periods.map(p=>p.label),['2023A','2024A','2025A','2026E','2027E']);
  assert.equal(timelinePeriods(data.stocks,{all:true}).at(-1).label,'2027E');
  const quarters=timelinePeriods(data.stocks,{quarter:true});
- assert.ok(quarters.some(p=>p.label==='2026Q3A/E'));
+ assert.ok(quarters.some(p=>p.label==='2026Q3A'));
+ const mixed = [{quarter:{'2026Q3':{kind:'actual'}}},{quarter:{'2026Q3':{kind:'estimate'}}}];
+ assert.equal(timelinePeriods(mixed,{quarter:true})[0].label,'2026Q3A/E');
  assert.equal(quarters.at(-1).period,'2027Q2');
 });
 test('financial timeline: simultaneous metrics, cap-sensitive PE, quarterly margin not quarterly PE',()=>{
  const g=data.stocks.find(s=>s.code==='263860');
  const values=timelineValues(g,'2026',3024);
- assert.deepEqual(values.slice(0,3),[574,112,104]);assert.equal(values[3],3024/104);
+ assert.deepEqual(values.slice(0,3),[580.33,119,117.5]);assert.equal(values[3],3024/117.5);
  assert.equal(timelineValues(g,'2026',6048)[3],values[3]*2);
  const sample={quarter:{'2026Q1':{kind:'actual',revenue:100,operatingIncome:-10,parentNetIncome:-12}}};
  assert.deepEqual(timelineValues(sample,'2026Q1',1000,'threeMonth','pe',true),[100,-10,-12,-10]);
- assert.deepEqual(timelineValues(data.stocks.find(s=>s.code==='053800'),'2026',1000),[null,null,null,null]);
+ assert.deepEqual(timelineValues(data.stocks.find(s=>s.code==='411080'),'2026',1000),[null,null,null,null]);
  assert.equal(timelineNumber(null),'-');assert.equal(timelineNumber('N/M'),'-');assert.equal(timelineNumber('N/A'),'-');assert.equal(timelineNumber(0),'0');
 });
 test('financial timeline: missing periods remain gaps and future segment is dashed',()=>{

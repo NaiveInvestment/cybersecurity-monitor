@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { loadUniverse, ROOT } from "../src/universe.mjs";
 import { activeSessions, minutesToNextSession } from "../src/sessions.mjs";
 
-test("universe: 국내 36종목, 해외 40종목, id 중복 없음", () => {
+test("universe: 국내 41종목, 해외 40종목, id 중복 없음", () => {
   const universe = loadUniverse();
-  assert.equal(universe.stocks.filter((stock) => stock.kind === "KR").length, 36);
+  assert.equal(universe.stocks.filter((stock) => stock.kind === "KR").length, 41);
   assert.equal(universe.stocks.filter((stock) => stock.kind === "GL").length, 40);
-  assert.equal(new Set(universe.stocks.map((stock) => stock.id)).size, 76);
+  assert.equal(new Set(universe.stocks.map((stock) => stock.id)).size, 81);
 });
 
 const kst = (text) => new Date(`${text}+09:00`);
