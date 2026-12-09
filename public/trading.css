@@ -50,12 +50,15 @@
 .trade-panel .panel-head { display:flex; flex-wrap:wrap; gap:2px 14px; align-items:baseline; padding:10px 12px 0; }
 .trade-tools { justify-content:flex-start; padding:8px 12px; }
 .trade-tools select { margin-left:auto; }
+.trade-tools, .trade-tools .compare { font-size:15px; color:var(--ink); }
 .compare { display:inline-flex; align-items:center; gap:3px; cursor:pointer; }
-.rank-filters { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; padding:0 12px 9px; color:var(--muted); font-size:12px; }
-.rank-filters label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
-.rank-filters input { width:7em; padding:5px; font:inherit; text-align:right; color:var(--ink); background:var(--surface); border:1px solid var(--line-strong); border-radius:4px; }
+.rank-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; padding:2px 12px 10px; color:var(--ink); font-size:15px; font-weight:600; }
+.rank-filters label { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.rank-filters input { width:7em; padding:5px 7px; font:inherit; font-size:16px; line-height:1.2; font-variant-numeric:tabular-nums; text-align:right; color:var(--ink); background:var(--surface-2); border:1px solid var(--line-group); border-radius:4px; }
+.rank-filters input::placeholder { color:var(--muted); opacity:1; font-weight:500; }
+.rank-filters input:not(:placeholder-shown):valid { border-color:var(--brand); }
 .rank-filters input:invalid { border-color:var(--up); }
-.rank-filters button { padding:4px 6px; color:var(--brand); }
+.rank-filters button { min-height:30px; padding:3px 9px; color:var(--brand); border:1px solid var(--line-strong); border-radius:4px; }
 #rank-count { font-variant-numeric:tabular-nums; }
 #rank .filter-empty { text-align:left; padding:14px 10px; color:var(--muted); }
 .rank-scroll { max-height:48vh; min-height:160px; }
@@ -91,6 +94,8 @@
  .trading-page main { padding:10px 8px 24px; }
  .trade-intro h1 { font-size:20px; }
  .trade-tools { gap:6px; }
+ .rank-filters { gap:8px 12px; }
+ .rank-filters label { flex-basis:100%; display:grid; grid-template-columns:6em 7.3em auto; justify-content:start; align-items:center; }
  .periods button { padding:5px 8px; }
  .trade-tools select { margin-left:0; }
  .rank-scroll { max-height:41vh; }

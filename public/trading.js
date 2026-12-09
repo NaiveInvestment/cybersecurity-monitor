@@ -21,14 +21,12 @@ let securityIds = new Set(), quantumIds = new Set();
 const filterKey = "trading-board-filters-v1";
 const amountInput = el("min-amount"), capInput = el("min-cap"), scopeInput = el("rank-scope");
 function saveFilters() {
-  try { localStorage.setItem(filterKey, JSON.stringify([scopeInput.value, amountInput.value, capInput.value])); } catch {}
+  try { localStorage.setItem(filterKey, JSON.stringify([scopeInput.value, amountInput.value])); } catch {}
 }
 try {
-  const [scope, amount, cap] = JSON.parse(localStorage.getItem(filterKey)) || [];
+  const [scope, amount] = JSON.parse(localStorage.getItem(filterKey)) || [];
   if (["all","security","quantum"].includes(scope)) scopeInput.value = scope;
-  for (const [input,value] of [[amountInput, amount],[capInput, cap]]) {
-    if (typeof value === "string" && Number.isFinite(Number(value)) && Number(value) >= 0) input.value = value;
-  }
+  if (typeof amount === "string" && Number.isFinite(Number(amount)) && Number(amount) >= 0) amountInput.value = amount;
 } catch {}
 function meetsFloor(value, minimum) {
   return !(minimum > 0) || (Number.isFinite(value) && value >= minimum);

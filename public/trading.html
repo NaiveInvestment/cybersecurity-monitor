@@ -46,8 +46,8 @@
       </div>
       <div class="rank-filters" role="group" aria-label="종목 필터">
         <select id="rank-scope" aria-label="종목 범위"><option value="all">전체 종목</option><option value="security">보안주</option><option value="quantum">양자보안</option></select>
-        <label><span id="amount-label">5분 거래대금</span> <input id="min-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="0.1"> 억원 이상</label>
-        <label>시가총액 <input id="min-cap" type="number" inputmode="decimal" min="0" step="any" placeholder="500"> 억원 이상</label>
+        <label><span id="amount-label">5분 거래대금</span> <input id="min-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="제한 없음"> 억원 이상</label>
+        <label>시가총액 <input id="min-cap" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="제한 없음"> 억원 이상</label>
         <button type="button" id="reset-filters">초기화</button>
         <span id="rank-count" role="status"></span>
       </div>
