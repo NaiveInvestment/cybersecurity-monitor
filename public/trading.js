@@ -1,0 +1,261 @@
+import { esc, fmtKst, fmtPct, fmtEok, initTheme, loadJson, signClass } from "./common.js";
+
+import { tradeMarket, premarket, intervalReturn, filingsMap, publicIntervals } from "./lib/trading-market.js";
+import { startQuoteFeed } from "./lib/quote-feed.js";
+import { relatedNews } from "./lib/trading-news.js";
+import { readScore } from "./lib/stock-scores.js";
+
+let stocks=[], live, filings=new Map(), defaultScores={}, meta, readIntervals, readNews;
+let sortKey="rate", descending=true, headMarkup="";
+initTheme();
+const el = id => document.getElementById(id);
+const periods = [5, 15, 30, 60];
+const won = new Intl.NumberFormat("ko-KR");
+const exact = value => value == null ? "자료 부족" : won.format(value) + "원";
+const time = iso => iso ? fmtKst(iso) : "확인 중";
+const known = new Map();
+const fresh = new Map();
+let period = 5, quotes, news, previousUrls, limit = 30;
+let quotesHtml = "", newsHtml = "";
+
+function storeStocks(stocks) {
+  const size = known.size;
+  for (const { code, name } of stocks) known.set(code, name);
+  if (size === known.size) return;
+  const selected = el("stock-filter").value;
+  el("stock-filter").innerHTML = '<option value="">전체 종목</option>' + [...known]
+    .sort((a, b) => a[1].localeCompare(b[1], "ko"))
+    .map(([code, name]) => '<option value="' + esc(code) + '">' + esc(name) + '</option>').join("");
+  el("stock-filter").value = selected;
+}
+
+const periodsShown = () => el("compare-all").checked ? periods : [period];
+const marketColumns = [
+  ["name","종목"], ["score","점수"], ["price","현재가"], ["chg","등락률"], ["cap","시가총액"], ["tv","거래대금"],
+  ["w1","1W"], ["m1","1M"], ["m3","3M"], ["ytd","YTD"], ["dd","52주 고점 대비"]
+];
+const ranges = [["intraday","주가 수익률"],["current","거래대금"],["rate","대금 증감률"]];
+const financial = [["revTtm","매출"],["opTtm","영업이익"]];
+const retKeys = new Set(["w1","m1","m3","ytd","dd","intraday"]);
+const formatRate = (v, digits=1) => v == null ? "—" : fmtPct(v,digits);
+const eok = v => v == null ? "—" : fmtEok(v);
+function addedAmount(value) {
+  if (value == null) return "—";
+  if (value === 0) return "0억";
+  const v = value / 1e8;
+  return "+" + v.toLocaleString("ko-KR",{maximumFractionDigits: v >= 1 ? 2 : 5}) + "억";
+}
+function columns() {
+  return [...marketColumns, ...periodsShown().flatMap(m => ranges.map(([key,label]) => [key,label,m])), ...financial];
+}
+const labelPeriod = m => m === 60 ? "1시간" : m+"분";
+function heat(v) {
+  if (!Number.isFinite(v) || Math.abs(v) < .05) return "";
+  const a = Math.abs(v);
+  return ` class="heat ${v>0?"return-positive":"return-negative"}" data-strength="${(12+88*a/(a+35)).toFixed(2)}"`;
+}
+function val(row, key, m) {
+  if (m) {
+    const w = row.windows?.[periods.indexOf(m)];
+    return key === "intraday" ? intervalReturn(row.market,w,quotes?.asOf) : w?.[key];
+  }
+  if (key === "score") return row.score;
+  if (key === "name") return row.name;
+  return row.market[key];
+}
+function header() {
+  const group = (n,label) => `<th scope="colgroup" colspan="${n}">${label}</th>`;
+  const groups = group(2,"종목")+group(4,"시세")+group(5,"수익률")+
+    periodsShown().map(m=>group(3,"최근 "+labelPeriod(m))).join("")+group(2,"TTM 실적 (억원)");
+  const h = columns().map(([key,label,m]) => {
+    const active = sortKey===key && (!m || m===period);
+    const sort = active ? ` aria-sort="${descending?"descending":"ascending"}"` : "";
+    return `<th scope="col" data-key="${key}"${m?` data-col="${m}"`:""}${sort}><button type="button" data-order="${key}"${m?` data-period="${m}"`:""}>${active?(descending?"▾ ":"▴ "):""}${label}</button></th>`;
+  }).join("");
+  const next = `<tr class="groups">${groups}</tr><tr class="cols">${h}</tr>`;
+  if (el("rank-head").innerHTML !== next && headMarkup !== next) { el("rank-head").innerHTML = next; headMarkup = next; }
+}
+function renderRank() {
+  document.querySelectorAll("[data-min]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.min === period)));
+  header();
+  if (!stocks.length && !quotes) return;
+  const windows = new Map((quotes?.rows || []).map(r=>[r.code,r.windows]));
+  const pre = premarket(live);
+  const universe = stocks.length ? stocks : quotes.rows.map(r=>({id:r.code,name:r.name}));
+  const rows = universe.map(s=>({code:s.id,name:s.name,market:tradeMarket(s,live,pre,filings.get(s.id)),
+    score:readScore(s.id,defaultScores?.[s.id]), windows:windows.get(s.id)}));
+  const sortPeriod = ranges.some(([k])=>k===sortKey) ? period : null;
+  rows.sort((a,b)=>{
+    const x=val(a,sortKey,sortPeriod), y=val(b,sortKey,sortPeriod);
+    if (x==null || y==null) return Number(x==null)-Number(y==null) || a.name.localeCompare(b.name,"ko");
+    const d=typeof x==="string" ? x.localeCompare(y,"ko") : x-y;
+    return (descending?-d:d) || a.name.localeCompare(b.name,"ko");
+  });
+  const selected = el("stock-filter").value;
+  const cols=columns();
+  const html = rows.map(row=>"<tr>"+cols.map(([key,,m])=>{
+    const v=val(row,key,m);
+    if(key==="name") return `<th scope="row"><button type="button" data-stock="${esc(row.code)}" aria-pressed="${row.code===selected}" title="관련 뉴스 보기">${esc(row.name)}</button></th>`;
+    const w=m?row.windows?.[periods.indexOf(m)]:null;
+    const attr=` data-field="${key}"${m?` data-minutes="${m}"`:""}`;
+    if(retKeys.has(key)) {
+      const tip=key==="intraday"&&w?.baseAt ? ` title="${time(w.baseAt)} 분봉 종가 ${won.format(w.basePrice)}원 대비"`:"";
+      return `<td${attr}${heat(v)}${tip}>${formatRate(v,key==="intraday"?2:1)}</td>`;
+    }
+    if(key==="current" || key==="rate") {
+      const tip = "구간 " + exact(w?.current) + " / 직전 " + exact(w?.previous);
+      return `<td${attr} class="${key==="rate"?signClass(v):""}" title="${esc(tip)}">${key==="current"?addedAmount(v):formatRate(v)}</td>`;
+    }
+    if(key==="chg") return `<td${attr} class="${signClass(v)}">${formatRate(v,2)}</td>`;
+    let display = v == null ? "—" : won.format(v);
+    if(key==="cap"||key==="tv") display=eok(v);
+    if(key==="score"&&v!=null) display=String(v);
+    const tip=key==="price"&&row.market.at ? ` title="${time(row.market.at)} 시세"`:"";
+    return `<td${attr}${tip}${key==="opTtm"&&v<0?' class="neg"':""}>${display}</td>`;
+  }).join("")+"</tr>").join("");
+  if (html !== quotesHtml) {
+    const focused = document.activeElement?.dataset.stock;
+    el("rank-body").innerHTML = quotesHtml = html;
+    for (const cell of el("rank-body").querySelectorAll("[data-strength]")) cell.style.setProperty("--strength",cell.dataset.strength+"%");
+    if (focused) el("rank-body").querySelector('[data-stock="' + focused + '"]')?.focus({ preventScroll:true });
+  }
+}
+function renderNews() {
+  if (!news) return;
+  const latest = news.articles[0];
+  if (latest) {
+    const link=el("latest-story");
+    link.textContent=latest.title; link.href=latest.url;
+    el("wire-strip").querySelector("time").textContent=time(latest.publishedAt);
+  }
+  el("wire-strip").hidden=!latest;
+  const code = el("stock-filter").value;
+  const filtered = news.articles.filter(a => !code || a.codes.includes(code));
+  const html = filtered.slice(0, limit).map(a => {
+    const isFresh = Date.now() - (fresh.get(a.url) || 0) < 90_000;
+    const tags = a.codes.map(c => known.get(c) || c).join(", ");
+    return `<li><div class="meta"><span class="companies">${esc(tags)}</span><time datetime="${esc(a.publishedAt)}">${time(a.publishedAt)}</time><span>${esc(a.source)}</span>${isFresh ? '<span class="fresh">새 기사</span>' : ""}</div><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a></li>`;
+  }).join("") || "<li>최근 피드에 이 종목의 기사가 없습니다.</li>";
+  if (html !== newsHtml) {
+    const link = el("articles").contains(document.activeElement) && document.activeElement.href;
+    el("articles").innerHTML = newsHtml = html;
+    if (link) [...el("articles").querySelectorAll("a")].find(a => a.href === link)?.focus({ preventScroll:true });
+  }
+  el("more-news").hidden = filtered.length <= limit;
+}
+
+function changeStock(code) {
+  el("stock-filter").value = code;
+  limit = 30;
+  el("articles").parentElement.scrollTop = 0;
+  renderRank();
+  renderNews();
+}
+document.querySelector(".periods").addEventListener("click", event => {
+  if (!event.target.dataset.min) return;
+  period = +event.target.dataset.min;
+  renderRank();
+});
+el("sort").addEventListener("change", () => {sortKey=el("sort").value;descending=true;renderRank();});
+el("compare-all").addEventListener("change",renderRank);
+el("rank-head").addEventListener("click",e=>{
+  const b=e.target.closest("[data-order]"); if(!b)return;
+  const m=Number(b.dataset.period)||period;
+  descending=sortKey===b.dataset.order&&m===period ? !descending : b.dataset.order!=="name";
+  period=m; sortKey=b.dataset.order;
+  if (![...el("sort").options].some(o=>o.value===sortKey)) el("sort").add(new Option(b.textContent.trim().replace(/^[▾▴] /,"")+"순",sortKey));
+  el("sort").value=sortKey; renderRank();
+});
+el("stock-filter").addEventListener("change", () => changeStock(el("stock-filter").value));
+el("rank-body").addEventListener("click", event => {
+  const button = event.target.closest("[data-stock]");
+  if (!button) return;
+  changeStock(button.dataset.stock);
+  el("company-news").scrollIntoView({ block:"nearest" });
+});
+el("more-news").addEventListener("click", () => { limit += 30; renderNews(); });
+
+async function updateQuotes() {
+  try {
+    const next = await readIntervals();
+    if (!quotes || Date.parse(next.asOf) >= Date.parse(quotes.asOf)) quotes=next;
+    storeStocks(quotes.rows);
+    renderRank();
+    const count = quotes.rows.filter(r => r.available).length;
+    const prefix = Date.now() - Date.parse(quotes.asOf) > 5 * 60_000 ? "마지막 자료 " : "";
+    el("quote-status").textContent = prefix + time(quotes.asOf) + " 직전까지 (한국시간), " + count + "/" + quotes.rows.length + "종목";
+  } catch {
+    el("quote-status").textContent = "체결 조회 지연, " + (quotes ? time(quotes.asOf) + " 직전까지의 자료 표시" : "다시 확인 중");
+  }
+}
+async function updateNews() {
+  try {
+    news = await readNews();
+    storeStocks(news.stocks);
+    const urls = new Set(news.articles.map(a => a.url));
+    for (const url of urls) if (previousUrls && !previousUrls.has(url)) fresh.set(url, Date.now());
+    for (const [url, added] of fresh) if (Date.now() - added >= 90_000) fresh.delete(url);
+    previousUrls = urls;
+    renderNews();
+    const delayed = Date.now() - Date.parse(news.savedAt) > 15 * 60_000;
+    const checked = new Date().toLocaleTimeString("ko-KR", { timeZone:"Asia/Seoul", hour12:false });
+    el("news-status").textContent = news.public ?
+      (news.bundled ? "저장 뉴스 "+time(news.savedAt)+" / " : "공개 뉴스 피드 / ")+"확인 "+checked :
+      (delayed ? "피드 갱신 지연, " : "") + "피드 저장 " + time(news.savedAt) + " / 확인 " + checked;
+  } catch {
+    el("news-status").textContent = "뉴스 조회 지연, " + (news ? time(news.savedAt) + " 저장분 표시" : "다시 확인 중");
+  }
+}
+
+function poll(update, interval) {
+  let busy = false;
+  async function refresh() {
+    if (busy || document.hidden) return;
+    busy = true;
+    try { await update(); } finally { busy = false; }
+  }
+  void refresh();
+  setInterval(refresh, interval);
+  document.addEventListener("visibilitychange", refresh);
+}
+async function baseline() {
+  const [snapshot, pos, scores] = await Promise.all([loadJson("data/snapshot.json"),
+    loadJson("data/positions.json").catch(()=>null), loadJson("data/stock-scores.json").catch(()=>null)]);
+  stocks = snapshot.stocks.filter(s=>s.kind==="KR");
+  storeStocks(stocks.map(s=>({code:s.id,name:s.name})));
+  if (pos) filings=filingsMap(pos);
+  if (scores) defaultScores=scores;
+  el("market-source").textContent = "시세 및 기간 수익률은 종목표 기준, 구간 체결대금은 다음금융 기준. " +
+    (pos?.period ? "TTM은 OpenDART "+pos.period+" 기준." : "TTM 공시 자료 확인 중.");
+  renderRank();
+}
+async function publicNews() {
+  let feed, bundled=false;
+  try {
+    const url=new URL("news-recent.json",meta.securityAlerts);
+    url.searchParams.set("slot",String(Math.floor(Date.now()/30000)));
+    const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(5000)});
+    if(!r.ok) throw Error();
+    feed=await r.json();
+  } catch {
+    bundled=true; feed=await loadJson("data/news.json");
+  }
+  if (!Array.isArray(feed.items) || !stocks.length) throw Error("뉴스 준비 중");
+  const scope=stocks.map(s=>({code:s.id,name:s.name}));
+  return {savedAt:feed.updatedAt, articles:relatedNews(feed.items,scope),stocks:scope, public:true, bundled};
+}
+async function start() {
+  meta=await loadJson("data/meta.json");
+  const local=Boolean(meta.live?.url);
+  readIntervals=local?()=>loadJson("trading-quotes.json"):publicIntervals(meta);
+  readNews=local?()=>loadJson("trading-news.json"):publicNews;
+  await baseline().catch(()=>{});
+  startQuoteFeed(meta.live,{
+    onQuotes:payload=>{live=payload;renderRank();},onRelayLost:payload=>{live=payload;renderRank();},onUnavailable:()=>{}
+  });
+  poll(updateQuotes,20000);
+  poll(updateNews,local?5000:30000);
+  setInterval(()=>{if(!document.hidden)void baseline().catch(()=>{});}, 300000);
+}
+renderRank();
+start().catch(()=>{ el("quote-status").textContent="시세 연결 대기 중";setTimeout(()=>location.reload(),15000); });

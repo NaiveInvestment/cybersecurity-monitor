@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko" data-default-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>보안주 매매 화면 | 사이버보안 모니터</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="trading.css">
+</head>
+<body class="trading-page">
+<header class="top">
+  <a class="brand" href="index.html" aria-label="사이버보안 모니터 첫 화면">
+    <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 2 4v6c0 5.4 3.4 9 8 11 4.6-2 8-6 8-11V4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m6.5 11 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+    <strong>사이버보안 모니터</strong>
+  </a>
+  <nav aria-label="페이지">
+    <a href="index.html">종목</a>
+    <a href="trading.html" aria-current="page">매매 화면</a>
+    <a href="news.html">뉴스</a>
+    <a href="market-alerts.html">시장경보</a>
+    <a href="links.html">해외 연결</a>
+  </nav>
+  <div class="status"><button class="theme-btn" type="button" data-theme-toggle>테마 변경</button></div>
+</header>
+<main>
+  <div class="trade-intro"><h1>보안주 매매 화면</h1><a href="#company-news">종목 뉴스 보기 ↓</a></div>
+  <div id="wire-strip" class="wire-strip" hidden><a href="#company-news">최신 종목 뉴스</a><time></time><a id="latest-story" target="_blank" rel="noopener noreferrer"></a></div>
+  <div class="trade-layout">
+    <section class="trade-panel" aria-labelledby="rank-title">
+      <div class="panel-head">
+        <h2 id="rank-title">시세와 거래대금</h2>
+        <p id="quote-status" role="status">분별 체결대금을 불러오는 중입니다.</p>
+      </div>
+      <div class="trade-tools">
+        <div class="periods" role="group" aria-label="순위 기준 구간">
+          <button type="button" data-min="5" aria-pressed="true">5분</button>
+          <button type="button" data-min="15" aria-pressed="false">15분</button>
+          <button type="button" data-min="30" aria-pressed="false">30분</button>
+          <button type="button" data-min="60" aria-pressed="false">1시간</button>
+        </div>
+        <label class="compare"><input id="compare-all" type="checkbox"> 네 구간 펼치기</label>
+        <select id="sort" aria-label="정렬 기준"><option value="rate">거래대금 증감률순</option><option value="current">구간 거래대금순</option><option value="intraday">구간 주가 수익률순</option><option value="tv">당일 거래대금순</option></select>
+      </div>
+      <div class="rank-scroll" tabindex="0" aria-label="종목별 거래대금과 증감률">
+        <table id="rank"><thead id="rank-head"></thead><tbody id="rank-body"></tbody></table>
+      </div>
+      <p class="trade-note">구간 거래대금은 완료된 분의 체결액 합계, 대금 증감률은 직전 같은 길이의 구간 대비입니다. 구간 주가 수익률은 구간 시작 직전 종가 대비 현재가입니다. 52주 고점은 종가 기준이며, TTM은 최근 4개 확정 분기 합계입니다.</p>
+      <p class="trade-source" id="market-source"></p>
+    </section>
+    <section class="trade-panel" id="company-news" aria-labelledby="news-title">
+      <div class="panel-head"><h2 id="news-title">종목 뉴스</h2><p id="news-status" role="status">뉴스 피드를 확인하는 중입니다.</p></div>
+      <div class="news-tools"><select id="stock-filter" aria-label="뉴스 종목 선택"><option value="">전체 종목</option></select><span>발행 최신순</span></div>
+      <div class="news-scroll" tabindex="0" aria-label="관련 기사 목록"><ol id="articles"></ol><button type="button" id="more-news" hidden>기사 더 보기</button></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="trading.js"></script>
+</body>
+</html>

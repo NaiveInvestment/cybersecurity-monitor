@@ -3,13 +3,13 @@ const prefix = "csm.stock-score.";
 const scores = new Map();
 const initial = new Map();
 
-function readScore(id) {
+export function readScore(id, fallback = initial.get(id)) {
   let value;
   try { value = localStorage.getItem(prefix + id); } catch { value = null; }
-  if (value === null) return initial.get(id);
+  if (value === null) return fallback;
   if (!value.trim()) return undefined;
   const score = Number(value);
-  return Number.isFinite(score) ? score : initial.get(id);
+  return Number.isFinite(score) ? score : fallback;
 }
 
 export const stockScore = id => scores.get(id);

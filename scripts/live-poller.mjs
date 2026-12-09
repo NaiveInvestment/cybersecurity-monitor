@@ -11,6 +11,9 @@ import { configureBot, pushOrphan } from "../src/git-orphan.mjs";
 
 import { acceptUsQuote, latestUsExtended } from "../public/lib/us-session.js";
 
+import { createTradingQuotes } from "../src/trading-quotes.mjs";
+
+const collectTrading = createTradingQuotes(loadUniverse().stocks.filter(stock => stock.kind === "KR"));
 const TICK_MS = 60000;
 const FRESH_MS = 150000;                   // 원격이 이보다 새로우면 다른 폴러가 살아 있다고 본다
 const MAX_AGE_MS = 5.5 * 3600 * 1000;      // 러너 6시간 한도 전에 스스로 끝내 다음 크론이 이어받게 한다
@@ -61,6 +64,7 @@ function absorb(stocks, quotes) {
 
 async function tick(sessions) {
   const jobs = [];
+  if (sessions.kr) jobs.push(Promise.resolve(collectTrading()).then(data => { state.trading = data; }).catch(() => {}));
   const kr = sessions.kr ? fetchRealtime("KR", krCodes, { includeNxtPreMarket: true }) : null;
   if (kr) jobs.push(kr.then((quotes) => {
     absorb(groups.kr, quotes);
@@ -111,6 +115,7 @@ async function main() {
       const remote = await remoteState();
       if (remote?.asOf && Date.now() - Date.parse(remote.asOf) < FRESH_MS) { await sleep(60000); continue; }
       if (remote?.q) Object.assign(state.q, remote.q);       // 닫힌 시장의 마지막 값은 이어받는다
+      if (remote?.trading?.rows) state.trading = remote.trading;
       if (remote?.usExt) Object.assign(state.usExt, remote.usExt);
       if (remote?.idx) Object.assign(state.idx, remote.idx);
       if (remote?.sector) state.sector = publicSectorSnapshot(remote.sector, publicCodes);
