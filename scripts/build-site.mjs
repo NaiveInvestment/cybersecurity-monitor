@@ -155,22 +155,9 @@ for (const path of scripts) {
   const rewritten = source.replace(/(from "\.\.?\/[\w./-]+\.js)(")/g, `$1?v=${versions.js}$2`);
   if (rewritten !== source) writeFileSync(path, rewritten);
 }
-// Both stock pages use the same table, dialogs, responsive columns and quote client.
-const stockPage = readFileSync(join(outDir, "index.html"), "utf8");
-const quantumPage = stockPage
-  .replace("<title>사이버보안 모니터, 종목</title>", "<title>양자보안 종목 | 사이버보안 모니터</title>")
-  .replace('<body class="app">', '<body class="app" data-universe="quantum">')
-  .replace('href="index.html" aria-current="page"', 'href="index.html"')
-  .replace(/  <section class="stock-overview"[\s\S]*?(?=  <section class="table-section")/, "")
-  .replace(/      <div [^>]+id="view-switch">[\s\S]*?<\/div>/, '      <h2 class="quantum-heading">양자보안 종목</h2>')
-  .replace(/<script type="module" src="sectors\.js"><\/script>\n/, "");
-writeFileSync(join(outDir, "quantum.html"), quantumPage);
 for (const name of readdirSync(outDir).filter((file) => file.endsWith(".html"))) {
   const path = join(outDir, name);
   let source = readFileSync(path, "utf8");
-  const current = name === "quantum.html" ? ' aria-current="page"' : "";
-  source = source.replace(/(<a href="index\.html"(?: aria-current="page")?>종목<\/a>)/,
-      `$1\n    <a href="quantum.html"${current}>양자보안</a>`);
   if (!source.includes('src="security-alerts.js"') && source.includes("<nav")) {
     source = source.replace("</head>", '<link rel="stylesheet" href="security-alerts.css">\n</head>')
       .replace("</body>", '<script type="module" data-filings-only src="security-alerts.js"></script>\n</body>');

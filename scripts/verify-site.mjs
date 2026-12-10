@@ -20,6 +20,11 @@ const walk = (root) => readdirSync(root).flatMap((name) => {
   return statSync(path).isDirectory() ? walk(path) : [path];
 });
 
+check(read("quantum.html").includes("index.html?sector=quantum#sector-board"), "이전 양자보안 주소의 종목 필터 연결 오류");
+for (const page of readdirSync(dir).filter(file => file.endsWith(".html"))) {
+  check(!read(page).includes('href="quantum.html"'), page + ": 폐지된 양자보안 메뉴가 남아 있음");
+}
+
 for (const file of ["index.html", "news.html", "styles.css", "theme.js", "common.js", "app.js", "news.js", "lib/calc.js", "lib/status.js", "lib/text.js", "lib/issues.js", "lib/recent-incidents.js", "lib/incident-trend.js", "lib/incident-metrics.js", "incidents.html", "incidents.js", "data/incident-events.json", "data/breach-coverage.json", "coverage-chart.js", "data/snapshot.json", "data/news.json", "data/incidents.json", "data/cards.json", "data/meta.json", "robots.txt"]) {
   check(existsSync(join(dir, file)), `파일 없음: ${file}`);
 }
@@ -67,7 +72,6 @@ if (!failures.length) {
   check(quantum.stocks.every(stock => stock.kind === "KR" && stock.name && /^https?:/.test(stock.evidence)), "양자보안 근거 누락");
   check(quantum.stocks.filter(stock => stock.q?.p > 0).length >= Math.ceil(ids.size * 0.95), "양자보안 시세 부족");
   check(!snapshot.stocks.some(stock => stock.id === "005930"), "기존 종목표에 삼성전자 포함");
-  check(read("quantum.html").includes('data-universe="quantum"') && read("index.html").includes('href="quantum.html"'), "양자보안 메뉴 오류");
   const kr = snapshot.stocks.filter((stock) => stock.kind === "KR");
   const gl = snapshot.stocks.filter((stock) => stock.kind === "GL");
   const domestic = JSON.parse(readFileSync(new URL("../universe.json", import.meta.url), "utf8")).domestic;
