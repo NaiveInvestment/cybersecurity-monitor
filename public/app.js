@@ -1,3 +1,4 @@
+import { startStockHeadlines } from "./lib/top-news.js";
 import { createSectorCatalog, stocksForSectors } from "./lib/sector-filters.js";
 import { drawSectorBoard, sectorSingleColumn } from "./lib/sector-board.js";
 import { stockDisplayName, stockListing, stockSearchTerms } from "./lib/stock-label.js";
@@ -719,6 +720,7 @@ async function main() {
   initTheme();
   try {
     [snapshot, meta] = await Promise.all([loadJson(snapshotFile), loadJson("data/meta.json")]);
+    startStockHeadlines(meta, quantumPage);
   } catch (error) {
     $("#status-text").textContent = "데이터를 불러오지 못함";
     $("#table-wrap").innerHTML = `<p class="empty">${esc(error.message)}</p>`;

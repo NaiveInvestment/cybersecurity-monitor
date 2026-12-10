@@ -26,8 +26,8 @@
   <div class="status"><button class="theme-btn" type="button" data-theme-toggle>테마 변경</button></div>
 </header>
 <main>
-  <div class="trade-intro"><h1>보안주 매매 화면</h1><a href="#company-news">종목 뉴스 보기 ↓</a></div>
-  <div id="wire-strip" class="wire-strip" hidden><a href="#company-news">최신 종목 뉴스</a><time></time><a id="latest-story" target="_blank" rel="noopener noreferrer"></a></div>
+  <div class="trade-intro"><h1>보안주 매매 화면</h1></div>
+  <section id="wire-strip" class="headline-panel" aria-labelledby="wire-strip-title"><div class="headline-heading"><h2 id="wire-strip-title">최신 종목 뉴스</h2><span>발행 시각 KST</span><a href="#company-news">종목 뉴스 전체 보기 ↓</a></div><ol><li>뉴스를 불러오는 중입니다.</li></ol></section>
   <div class="trade-layout">
     <section class="trade-panel" aria-labelledby="rank-title">
       <div class="panel-head">
@@ -45,7 +45,7 @@
         <select id="sort" aria-label="정렬 기준"><option value="rate">거래대금 증감률순</option><option value="current">구간 거래대금순</option><option value="intraday">구간 주가 수익률순</option><option value="tv">당일 거래대금순</option></select>
       </div>
       <div class="rank-filters" role="group" aria-label="종목 필터">
-        <select id="rank-scope" aria-label="종목 범위"><option value="all">전체 종목</option><option value="security">보안주</option><option value="quantum">양자보안</option></select>
+        <select id="rank-scope" aria-label="종목 범위"><option value="all">보안주 전체</option><option value="quantum">양자보안주</option></select>
         <label><span id="amount-label">5분 거래대금</span> <input id="min-amount" type="number" inputmode="decimal" min="0" step="any" placeholder="제한 없음"> 억원 이상</label>
         <label>시가총액 <input id="min-cap" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="제한 없음"> 억원 이상</label>
         <button type="button" id="reset-filters">초기화</button>

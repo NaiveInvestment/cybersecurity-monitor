@@ -41,9 +41,9 @@ export function publicIntervals(meta, expectedCodes) {
   let relay, discovered = 0, lastFallback = 0, fallback;
   function complete(board) {
     const expected = expectedCodes();
-    if (!expected.length || board?.rows?.length !== expected.length || !Number.isFinite(Date.parse(board.asOf))) return false;
+    if (!expected.length || !Array.isArray(board?.rows) || !Number.isFinite(Date.parse(board.asOf))) return false;
     const codes = new Set(board.rows.map(row => row.code));
-    return expected.every(code => codes.has(code));
+    return codes.size === board.rows.length && expected.every(code => codes.has(code));
   }
   return async () => {
     if (Date.now() - discovered > 60_000) {

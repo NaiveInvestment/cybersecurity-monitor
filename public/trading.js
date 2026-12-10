@@ -1,3 +1,4 @@
+import { readRecentNews, renderTopNews } from "./lib/top-news.js";
 import { esc, fmtKst, fmtPct, fmtEok, initTheme, loadJson, signClass } from "./common.js";
 
 import { tradeMarket, premarket, intervalReturn, filingsMap, publicIntervals } from "./lib/trading-market.js";
@@ -18,7 +19,10 @@ const known = new Map();
 const fresh = new Map();
 let period = 5, quotes, news, previousUrls, limit = 30;
 let quotesHtml = "", newsHtml = "";
-let securityIds = new Set(), quantumIds = new Set();
+// The trading universe starts with the domestic cybersecurity roster. These diversified
+// companies are covered on the research pages for their subsidiary or secondary products.
+const diversifiedIds = new Set(["047560", "115500", "317120", "049480"]);
+let tradingIds = new Set(), quantumIds = new Set();
 const filterKey = "trading-board-filters-v1";
 const amountInput = el("min-amount"), capInput = el("min-cap"), scopeInput = el("rank-scope");
 function saveFilters() {
@@ -26,7 +30,7 @@ function saveFilters() {
 }
 try {
   const [scope, amount] = JSON.parse(localStorage.getItem(filterKey)) || [];
-  if (["all","security","quantum"].includes(scope)) scopeInput.value = scope;
+  if (scope === "quantum") scopeInput.value = scope;
   if (typeof amount === "string" && Number.isFinite(Number(amount)) && Number(amount) >= 0) amountInput.value = amount;
 } catch {}
 function meetsFloor(value, minimum) {
@@ -34,14 +38,14 @@ function meetsFloor(value, minimum) {
 }
 
 function storeStocks(stocks) {
-  const size = known.size;
-  for (const { code, name } of stocks) known.set(code, name);
-  if (size === known.size) return;
+  if (stocks.length === known.size && stocks.every(s => known.get(s.code) === s.name)) return;
   const selected = el("stock-filter").value;
+  known.clear();
+  for (const { code, name } of stocks) known.set(code, name);
   el("stock-filter").innerHTML = '<option value="">전체 종목</option>' + [...known]
     .sort((a, b) => a[1].localeCompare(b[1], "ko"))
     .map(([code, name]) => '<option value="' + esc(code) + '">' + esc(name) + '</option>').join("");
-  el("stock-filter").value = selected;
+  el("stock-filter").value = known.has(selected) ? selected : "";
 }
 
 const periodsShown = () => el("compare-all").checked ? periods : [period];
@@ -124,13 +128,12 @@ function renderRank() {
   document.querySelectorAll("[data-min]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.min === period)));
   header();
   el("amount-label").textContent = labelPeriod(period) + " 거래대금";
-  if (!stocks.length && !quotes) return;
+  if (!stocks.length) return;
   const windows = new Map((quotes?.rows || []).map(r=>[r.code,r.windows]));
   const pre = premarket(live);
-  const universe = stocks.length ? stocks : quotes.rows.map(r=>({id:r.code,name:r.name}));
   const scope = scopeInput.value;
   const minAmount = amountInput.valueAsNumber, minCap = capInput.valueAsNumber;
-  const scoped = universe.filter(s => scope === "all" || (scope === "quantum" ? quantumIds : securityIds).has(s.id));
+  const scoped = scope === "quantum" ? stocks.filter(s => quantumIds.has(s.id)) : stocks;
   const rows = scoped.map(s=>({code:s.id,name:s.name,listingDate:s.listingDate,market:tradeMarket(s,live,pre,filings.get(s.id)),
     windows:windows.get(s.id)})).filter(row =>
       meetsFloor(val(row,"current",period) / 1e8, minAmount) && meetsFloor(row.market.cap,minCap));
@@ -175,13 +178,7 @@ function renderRank() {
 }
 function renderNews() {
   if (!news) return;
-  const latest = news.articles[0];
-  if (latest) {
-    const link=el("latest-story");
-    link.textContent=latest.title; link.href=latest.url;
-    el("wire-strip").querySelector("time").textContent=time(latest.publishedAt);
-  }
-  el("wire-strip").hidden=!latest;
+  renderTopNews(el("wire-strip"), news.articles);
   const code = el("stock-filter").value;
   const filtered = news.articles.filter(a => !code || a.codes.includes(code));
   const html = filtered.slice(0, limit).map(a => {
@@ -243,9 +240,9 @@ el("more-news").addEventListener("click", () => { limit += 30; renderNews(); });
 
 async function updateQuotes() {
   try {
-    const next = await readIntervals();
+    const packet = await readIntervals();
+    const next = { ...packet, rows: packet.rows.filter(row => tradingIds.has(row.code)) };
     if (!quotes || Date.parse(next.asOf) >= Date.parse(quotes.asOf)) quotes=next;
-    storeStocks(quotes.rows);
     renderRank();
     const count = quotes.rows.filter(r => r.available).length;
     const prefix = Date.now() - Date.parse(quotes.asOf) > 5 * 60_000 ? "마지막 자료 " : "";
@@ -256,8 +253,10 @@ async function updateQuotes() {
 }
 async function updateNews() {
   try {
-    news = await readNews();
-    storeStocks(news.stocks);
+    const packet = await readNews();
+    news = { ...packet, articles: packet.articles.map(article => ({
+      ...article, codes: article.codes.filter(code => tradingIds.has(code))
+    })).filter(article => article.codes.length) };
     const urls = new Set(news.articles.map(a => a.url));
     for (const url of urls) if (previousUrls && !previousUrls.has(url)) fresh.set(url, Date.now());
     for (const [url, added] of fresh) if (Date.now() - added >= 90_000) fresh.delete(url);
@@ -269,6 +268,7 @@ async function updateNews() {
       (news.bundled ? "저장 뉴스 "+time(news.savedAt)+" / " : "공개 뉴스 피드 / ")+"확인 "+checked :
       (delayed ? "피드 갱신 지연, " : "") + "피드 저장 " + time(news.savedAt) + " / 확인 " + checked;
   } catch {
+    if (!news) el("wire-strip").querySelector("ol").textContent = "뉴스를 다시 확인하는 중입니다.";
     el("news-status").textContent = "뉴스 조회 지연, " + (news ? time(news.savedAt) + " 저장분 표시" : "다시 확인 중");
   }
 }
@@ -286,12 +286,11 @@ function poll(update, interval) {
 }
 async function baseline() {
   const [snapshot, quantum, pos, extraFilings] = await Promise.all([loadJson("data/snapshot.json"),
-    loadJson("data/quantum-snapshot.json"),loadJson("data/positions.json").catch(()=>null),
+    loadJson("data/quantum-snapshot.json").catch(()=>null),loadJson("data/positions.json").catch(()=>null),
     loadJson("data/quantum-filings.json").catch(()=>null)]);
-  const domestic = snapshot.stocks.filter(s=>s.kind==="KR");
-  securityIds = new Set(domestic.map(s=>s.id));
-  quantumIds = new Set(quantum.stocks.map(s=>s.id));
-  stocks = [...domestic, ...quantum.stocks.filter(s=>!securityIds.has(s.id))];
+  stocks = snapshot.stocks.filter(s => s.kind === "KR" && !diversifiedIds.has(s.id));
+  tradingIds = new Set(stocks.map(s => s.id));
+  if (quantum) quantumIds = new Set(quantum.stocks.map(s => s.id).filter(id => tradingIds.has(id)));
   storeStocks(stocks.map(s=>({code:s.id,name:s.name})));
   if (pos) filings = new Map([...filingsMap(pos), ...(extraFilings?.period === pos.period ? filingsMap(extraFilings) : [])]);
   el("market-source").textContent = "시세 및 기간 수익률은 종목표 기준, 구간 체결대금은 다음금융 기준. " +
@@ -299,16 +298,7 @@ async function baseline() {
   renderRank();
 }
 async function publicNews() {
-  let feed, bundled=false;
-  try {
-    const url=new URL("news-recent.json",meta.securityAlerts);
-    url.searchParams.set("slot",String(Math.floor(Date.now()/30000)));
-    const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(5000)});
-    if(!r.ok) throw Error();
-    feed=await r.json();
-  } catch {
-    bundled=true; feed=await loadJson("data/news.json");
-  }
+  const { feed, bundled } = await readRecentNews(meta);
   if (!Array.isArray(feed.items) || !stocks.length) throw Error("뉴스 준비 중");
   const scope=stocks.map(s=>({code:s.id,name:s.name}));
   return {savedAt:feed.updatedAt, articles:relatedNews(feed.items,scope),stocks:scope, public:true, bundled};
