@@ -1,3 +1,5 @@
+import { createSectorCatalog, stocksForSectors } from "./lib/sector-filters.js";
+import { drawSectorBoard } from "./lib/sector-board.js";
 import { stockDisplayName, stockListing, stockSearchTerms } from "./lib/stock-label.js";
 import { stockScore, bindScores } from "./lib/stock-scores.js";
 // 종목 페이지: 스냅샷을 그리고, 배포본에서는 live 브랜치의 시세를 덧씌운다.
@@ -14,7 +16,7 @@ import { acceptUsQuote, latestUsExtended, isUsExtendedOpen } from "./lib/us-sess
 
 const quantumPage = document.body.dataset.universe === "quantum";
 const snapshotFile = quantumPage ? "data/quantum-snapshot.json" : "data/snapshot.json";
-const state = { view: "KR", cur: "krw", query: "", segs: new Set(), sort: { key: "cap", dir: "desc" }, livePayload: null, liveRev: null, liveSource: null };
+const state = { view: "KR", cur: "krw", query: "", segs: new Set(), sectorOrder: "", sectorKind: quantumPage ? "technology" : "business", sort: { key: "cap", dir: "desc" }, livePayload: null, liveRev: null, liveSource: null };
 // 방금 값이 바뀐 종목. 현재가 칸을 한 번 반짝이게 한다.
 const flash = new Map();
 let snapshot = null;
@@ -30,6 +32,15 @@ let shortHeat = null;
 let shortHeatRequest = null;
 let horizon = "threeMonth";
 let baseQuotes = {};
+let sectorCatalog;
+const currentSectorGroups = () => state.sectorKind === "technology" && quantumPage ? sectorCatalog.technologies : sectorCatalog.sectors;
+
+async function loadSectorCatalog(primary) {
+  const [quantum, links] = quantumPage ? [primary, null] : await Promise.all([
+    loadJson("data/quantum-snapshot.json").catch(() => null), loadJson("data/links.json").catch(() => null),
+  ]);
+  return createSectorCatalog(primary, quantum, links, quantumPage);
+}
 
 const $ = (selector) => document.querySelector(selector);
 const narrow = window.matchMedia("(max-width: 640px)");
@@ -264,12 +275,9 @@ function financialColumns() {
 
 const normalizeStockQuery = (text) => text.toLowerCase().replace(/\s+/g, "");
 
-function visibleStocks(view = state.view) {
+function visibleStocks(view = state.view, selected = state.segs) {
   const query = normalizeStockQuery(state.query);
-  return snapshot.stocks.filter((stock) => {
-    if (view !== "ALL" && stock.kind !== view) return false;
-
-    if (state.segs.size && !state.segs.has(stock.seg)) return false;
+  return stocksForSectors(sectorCatalog, currentSectorGroups(), selected, view).filter((stock) => {
     if (!query) return true;
     return stockSearchTerms(stock).some((text) => normalizeStockQuery(text).includes(query));
   });
@@ -315,12 +323,17 @@ function renderTable() {
     }
     return { stock, d };
   }).sort(compare);
+  drawSectorBoard($("#seg-chips"), currentSectorGroups(), sectorCatalog, state, quantumPage);
+  $("#clear-stock-filters").disabled = !state.segs.size && !state.query;
   $("#count").textContent = `${rows.length}종목`;
   if (!rows.length) {
     const otherView = state.view === "KR" ? "GL" : "KR";
     const alternative = state.view !== "ALL" && state.query.trim() && visibleStocks(otherView).length
       ? ` <button type="button" data-stock-view="${otherView}">${otherView === "KR" ? "국내" : "해외"} 종목에서 찾기</button>` : "";
-    $("#table-wrap").innerHTML = `<p class="empty stock-empty">조건에 맞는 종목이 없음${alternative}</p>`;
+    const quantumMatch = !quantumPage && state.query.trim() && !state.segs.has("quantum") &&
+      visibleStocks(state.view, new Set(["quantum"])).length;
+    const themeAction = quantumMatch ? ' <button type="button" data-stock-theme="quantum">양자보안에서 찾기</button>' : "";
+    $("#table-wrap").innerHTML = `<p class="empty stock-empty">조건에 맞는 종목이 없음${alternative}${themeAction}</p>`;
     updateTablePan();
     return;
   }
@@ -488,7 +501,7 @@ async function renderIssueBar() {
 function refreshOpenWarning(officialChanged = false) {
   const dialog = $("#market-warning-dialog");
   if (!dialog.open) return;
-  const stock = snapshot.stocks.find(row => row.id === dialog.dataset.stockId);
+  const stock = sectorCatalog.byId.get(dialog.dataset.stockId);
   if (!stock) return;
   const render = officialChanged ? showMarketWarnings : updateMarketWarningPrices;
   render(dialog, marketWarnings, stock, displayedStockQuote(stock, currentPremarket()),
@@ -533,7 +546,7 @@ function applyLive(live, force = false) {
   state.liveSource = live.source || null;
   const sameRevision = !premarketChanged && !sourceChanged && live.rev != null && live.rev === state.liveRev;
   state.liveRev = live.rev ?? null;
-  for (const stock of snapshot.stocks) {
+  for (const stock of sectorCatalog.all) {
     const row = live.q[stock.id];
     if (!row || !acceptsListingQuote(stock.listingDate, row[5])) continue;
     const [p, chg, cap, capKrw, tv, at, st, localSource] = row;
@@ -569,7 +582,7 @@ function refreshStatus() {
 }
 
 function restoreCloudQuotes(cloud) {
-  for (const stock of snapshot.stocks) {
+  for (const stock of sectorCatalog.all) {
     if (quoteMarket(stock) === "US" && stock.q?.at) continue;
     stock.q = structuredClone(baseQuotes[stock.id]);
   }
@@ -589,7 +602,7 @@ function selectView(view) {
 
 function saveStockSelection() {
   const { view, cur, query, segs, sort } = state;
-  history.replaceState({ ...history.state, stocks: { view, cur, query, segs: [...segs], sort, horizon } }, "");
+  history.replaceState({ ...history.state, stocks: { view, cur, query, segs: [...segs], sectorKind:state.sectorKind, sectorOrder:state.sectorOrder, sort, horizon } }, "");
 }
 
 function restoreStockSelection() {
@@ -597,12 +610,22 @@ function restoreStockSelection() {
   if (saved) {
     const { view, cur, query, segs, sort } = saved;
     Object.assign(state, { view, cur, query, segs: new Set(segs), sort });
+    state.sectorOrder = ["1D","1W","1M"].includes(saved.sectorOrder) ? saved.sectorOrder : "";
+    if (quantumPage) state.sectorKind = saved.sectorKind || (segs?.length ? "business" : "technology");
     horizon = saved.horizon;
   } else {
     // 뉴스의 관련 종목 링크는 국내외 종목에서 검색한다.
-    const query = new URLSearchParams(location.search).get("q");
+    const params = new URLSearchParams(location.search);
+    const query = params.get("q");
+    const sector = params.get("sector");
+    if (sector) state.segs.add(sector);
     if (query) Object.assign(state, { query, view: quantumPage ? "KR" : "ALL" });
   }
+  const valid = new Set(currentSectorGroups().map(g=>g.id));
+  state.segs = new Set([...state.segs].filter(id=>valid.has(id)));
+  $("#sector-order").value = state.sectorOrder;
+  $("#sector-kind-label").hidden = !quantumPage;
+  $("#sector-kind").value = state.sectorKind;
   $("#search").value = state.query;
   $("#financial-horizon").value = horizon;
   if (!quantumPage) press($("#view-switch"), "view", state.view);
@@ -635,28 +658,47 @@ function bind() {
     renderTable();
   });
   $("#search").addEventListener("input", (event) => { state.query = event.target.value; renderTable(); });
-  $("#seg-chips").innerHTML = snapshot.segments.map((segment) => `<button type="button" data-seg="${segment.id}" aria-pressed="${state.segs.has(segment.id)}">${esc(segment.label)}</button>`).join("");
-  $("#seg-chips").addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button) return;
-    const seg = button.dataset.seg;
-    if (state.segs.has(seg)) state.segs.delete(seg); else state.segs.add(seg);
-    button.setAttribute("aria-pressed", String(state.segs.has(seg)));
+  $("#sector-order").addEventListener("change", event => {
+    state.sectorOrder = event.target.value;
+    drawSectorBoard($("#seg-chips"), currentSectorGroups(), sectorCatalog, state, quantumPage);
+  });
+  $("#sector-kind").addEventListener("change", event => {
+    state.sectorKind = event.target.value;
+    state.segs.clear();
+    renderTable();
+  });
+  $("#clear-stock-filters").addEventListener("click", () => {
+    state.segs.clear();
+    state.query = $("#search").value = "";
+    renderTable();
+  });
+  $("#seg-chips").addEventListener("click", event => {
+    const button = event.target.closest("tr[data-sector-row]")?.querySelector("button");
+    if (!button || button.disabled) return;
+    const id = button.dataset.seg;
+    if (!id) state.segs.clear();
+    else if (!state.segs.delete(id)) state.segs.add(id);
     renderTable();
   });
   $("#table-wrap").addEventListener("click", (event) => {
     const balanceId = event.target.closest("[data-short-balance]")?.dataset.shortBalance;
     if (balanceId) {
-      const stock = snapshot.stocks.find(row => row.id === balanceId);
+      const stock = sectorCatalog.byId.get(balanceId);
       if (stock) showShortBalance(stock);
       return;
     }
     const warningId = event.target.closest("[data-market-warning]")?.dataset.marketWarning;
     if (warningId) {
-      const stock = snapshot.stocks.find(row => row.id === warningId);
+      const stock = sectorCatalog.byId.get(warningId);
       if (stock) showMarketWarnings($("#market-warning-dialog"), marketWarnings, stock,
         displayedStockQuote(stock, currentPremarket()), snapshot.indices[stock.market]?.q, shortHeatEntry(stock.id));
       refreshShortHeat();
+      return;
+    }
+    if (event.target.closest('[data-stock-theme="quantum"]')) {
+      state.segs = new Set(["quantum"]);
+      renderTable();
+      $("#seg-chips [data-seg=quantum]").focus({preventScroll:true});
       return;
     }
     const alternative = event.target.closest("[data-stock-view]")?.dataset.stockView;
@@ -682,8 +724,8 @@ async function main() {
     $("#table-wrap").innerHTML = `<p class="empty">${esc(error.message)}</p>`;
     return;
   }
-  baseQuotes=Object.fromEntries(snapshot.stocks.map(s=>[s.id,structuredClone(s.q)]));
-  const [annual, positions, scores, treasury, warnings, balances, heat, quantumFilings] = await Promise.all([
+
+  const [annual, positions, scores, treasury, warnings, balances, heat, quantumFilings, catalog, extraAnnual] = await Promise.all([
     loadJson(quantumPage ? "data/quantum-financials.json" : "data/financials.json").catch(() => null),
     loadJson("data/positions.json").catch(() => null),
     meta.stockScores ? loadJson(meta.stockScores).catch(() => null) : null,
@@ -691,10 +733,18 @@ async function main() {
     loadJson("data/market-warnings.json").catch(() => null),
     loadJson("data/short-balance.json").catch(() => null),
     meta.live?.repo ? null : loadJson("data/short-heat.json").catch(() => null),
-    quantumPage ? loadJson("data/quantum-filings.json").catch(() => null) : null,
+    loadJson("data/quantum-filings.json").catch(() => null),
+    loadSectorCatalog(snapshot),
+    quantumPage ? null : loadJson("data/quantum-financials.json").catch(() => null),
   ]);
-  bindScores(snapshot.stocks, scores, renderTable);
+  sectorCatalog = catalog;
+  baseQuotes = Object.fromEntries(catalog.all.map(s => [s.id, structuredClone(s.q)]));
+  bindScores(catalog.all, scores, renderTable);
   financials = annual;
+  if (annual && extraAnnual && extraAnnual.workbookBaseDate === annual.workbookBaseDate) {
+    const ordinary = new Set(annual.stocks.map(s => s.id));
+    financials = {...annual, stocks:[...annual.stocks,...extraAnnual.stocks.filter(s => !ordinary.has(s.id))]};
+  }
   treasuryShares = treasury;
   marketWarnings = warnings;
   shortBalance = balances;
@@ -728,7 +778,7 @@ async function main() {
       shortBalance = next;
       renderTable();
       const dialog = $("#short-balance-dialog");
-      const stock = snapshot.stocks.find(row => row.id === dialog.dataset.stockId);
+      const stock = sectorCatalog.byId.get(dialog.dataset.stockId);
       if (dialog.open && stock) {
         if (balanceRatio(next.stocks[stock.id]) === null) dialog.close();
         else showShortBalance(stock);

@@ -62,9 +62,20 @@
         <button type="button" data-cur="local" aria-pressed="false">현지 통화</button>
       </div>
       <input class="search" id="search" type="search" placeholder="종목명, 코드 검색" aria-label="종목 검색">
-      <div class="chips" id="seg-chips" role="group" aria-label="분야"></div>
-      <span class="count" id="count"></span>
+      <button id="clear-stock-filters" class="filter-reset" type="button" disabled>필터 초기화</button>
+      <span class="count" id="count" role="status"></span>
     </div>
+    <section class="stock-sector-board" id="sector-board" aria-labelledby="sector-board-title">
+      <div class="sector-board-head">
+        <h2 id="sector-board-title">섹터별 동일가중 수익률</h2>
+        <div class="sector-board-options">
+          <label id="sector-kind-label" hidden>분류 <select id="sector-kind"><option value="technology">양자 기술별</option><option value="business">사업 분야별</option></select></label>
+          <label>정렬 <select id="sector-order"><option value="">기본 순서</option><option value="1D">1D 높은 순</option><option value="1W">1W 높은 순</option><option value="1M">1M 높은 순</option></select></label>
+        </div>
+      </div>
+      <div class="sector-returns" id="seg-chips"></div>
+      <p class="sector-method-note">선택한 분야의 종목을 함께 표시합니다. 1D는 정규장 전일비, 1W와 1M은 1주 전과 1개월 전 종가 대비입니다. 분수는 집계 종목 수/구성 종목 수입니다.</p>
+    </section>
     <div class="finance-tools" id="finance-tools">
       <label>컨센서스 <select id="financial-horizon"><option value="threeMonth">3M 평균</option><option value="oneMonth">1M 평균</option><option value="highest">3M 최고</option></select></label>
       <span id="financial-date"></span>
