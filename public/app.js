@@ -1,5 +1,5 @@
 import { createSectorCatalog, stocksForSectors } from "./lib/sector-filters.js";
-import { drawSectorBoard } from "./lib/sector-board.js";
+import { drawSectorBoard, sectorSingleColumn } from "./lib/sector-board.js";
 import { stockDisplayName, stockListing, stockSearchTerms } from "./lib/stock-label.js";
 import { stockScore, bindScores } from "./lib/stock-scores.js";
 // 종목 페이지: 스냅샷을 그리고, 배포본에서는 live 브랜치의 시세를 덧씌운다.
@@ -766,6 +766,7 @@ async function main() {
     onUnavailable: refreshStatus,
   });
 
+  sectorSingleColumn.addEventListener("change", () => drawSectorBoard($("#seg-chips"), currentSectorGroups(), sectorCatalog, state, quantumPage));
   narrow.addEventListener("change", renderTable);
   setInterval(refreshStatus, 60000);
   refreshShortHeat();

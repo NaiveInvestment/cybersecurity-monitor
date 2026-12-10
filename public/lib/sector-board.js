@@ -2,6 +2,8 @@ import { esc, fmtPct, signClass } from "../common.js";
 import { PERIODS } from "./links.js";
 import { summarizeSector } from "./sector-filters.js";
 
+export const sectorSingleColumn = window.matchMedia("(max-width: 760px)");
+
 export function drawSectorBoard(root, groups, catalog, state, quantumPage) {
   const baseLabel=quantumPage ? "양자보안 전체" : "일반 보안 전체";
   const base=summarizeSector({id:"",label:baseLabel,members:catalog.primary},state.view);
@@ -28,7 +30,7 @@ export function drawSectorBoard(root, groups, catalog, state, quantumPage) {
   };
   const table=part=>'<table aria-label="분야별 동일가중 수익률"><colgroup><col class="name-col"><col class="size-col"><col span="3"></colgroup><thead><tr><th scope="col">분야</th><th scope="col" aria-label="구성 종목 수">종목 수</th>'+
     PERIODS.map(p=>'<th scope="col">'+p.id+'</th>').join("")+'</tr></thead><tbody>'+part.map(makeRow).join("")+'</tbody></table>';
-  const split=Math.ceil(rows.length/2);
+  const split=sectorSingleColumn.matches ? rows.length : Math.ceil(rows.length/2);
   const markup=table(rows.slice(0,split))+(split<rows.length?table(rows.slice(split)):"");
   if (root._sectorMarkup!==markup) {
     const focused=root.contains(document.activeElement)?document.activeElement.dataset.seg:undefined;

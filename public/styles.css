@@ -124,7 +124,6 @@ main { padding: 12px 18px 28px; }
 @media(max-width:760px) {
   .stock-sector-board { padding:8px; }
   .sector-returns { grid-template-columns:minmax(0,1fr); gap:0; }
-  .sector-returns table+table thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
   .sector-returns :is(th,td) { padding:4px 3px; }
   .sector-returns .size-col { width:13%; }
   .sector-returns .name-col { width:35%; }
