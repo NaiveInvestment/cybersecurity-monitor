@@ -395,14 +395,6 @@
     "seg": "data"
   },
   {
-    "id": "139130",
-    "product": "자회사 iM뱅크가 양자내성암호 기반 원화 스테이블코인 실증 주도",
-    "source": "https://www.sec.gov/Archives/edgar/data/1821866/000127956926000381/ex991.htm",
-    "name": "iM금융지주",
-    "market": "KOSPI",
-    "seg": "data"
-  },
-  {
     "id": "053800",
     "product": "자사 암호모듈과 양자난수생성기를 연동해 KT와 양자 VPN 실증",
     "source": "https://company.ahnlab.com/kr/news/press_release_view.do?seqPressRelease=4826",
