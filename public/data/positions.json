@@ -1966,6 +1966,47 @@
           "scope": "parent"
         }
       }
+    },
+    {
+      "id": "0091L0",
+      "name": "엔키화이트햇",
+      "role": "exposure",
+      "other": [],
+      "product": "보안 점검과 모의훈련",
+      "issues": {},
+      "note": "보안 점검 플랫폼 OFFen과 모의훈련 서비스 CAMP를 제공한다.",
+      "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130001208",
+      "finance": {
+        "name": "엔키화이트햇",
+        "basis": "OFS",
+        "quarterReceipt": "20261130001208",
+        "annualReceipt": "20261130001208",
+        "rev": {
+          "quarter": 5015722207,
+          "currentYtd": 11459415825,
+          "priorYtd": 5860238423,
+          "priorYear": 14176355784,
+          "account": "매출액",
+          "annualAccount": "매출액"
+        },
+        "op": {
+          "quarter": 1595268393,
+          "currentYtd": 1280183735,
+          "priorYtd": -941652576,
+          "priorYear": 3478850501,
+          "account": "영업이익",
+          "annualAccount": "영업이익(손실)"
+        },
+        "ni": {
+          "quarter": 1099256787,
+          "currentYtd": -1177052160,
+          "priorYtd": -3227236065,
+          "priorYear": -3210922037,
+          "account": "당기순이익",
+          "annualAccount": "당기순이익(손실)",
+          "scope": "total"
+        }
+      }
     }
   ]
 }

@@ -221,7 +221,7 @@ function treasuryColumn(group) {
       const ratio = (row.treasury / row.issued).toLocaleString("ko-KR", {
         style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2,
       });
-      const title = `${treasuryShares.asOf} 기준, 발행주식 ${row.issued.toLocaleString("ko-KR")}주 중 자사주 ${row.treasury.toLocaleString("ko-KR")}주`;
+      const title = `${esc(row.asOf ?? treasuryShares.asOf)} 기준, 발행주식 ${row.issued.toLocaleString("ko-KR")}주 중 자사주 ${row.treasury.toLocaleString("ko-KR")}주`;
       return { html: `<a class="treasury-value" href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${esc(row.receipt)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}" aria-label="${esc(stock.name)} 자사주 ${ratio}. ${esc(title)}. DART 공시">${ratio}</a>` };
     },
   };
@@ -237,7 +237,7 @@ function financialColumns() {
   const financeNote = active
     ? `${baseNote}, 연간 확정 OpenDART, 추정 ConsenDB ${financials.workbookBaseDate}`
     : baseNote;
-  const treasuryNote = treasuryShares ? `자사주 ${treasuryShares.asOf} DART` : '자사주 자료 없음';
+  const treasuryNote = treasuryShares ? `자사주 DART, 종목별 기준일` : '자사주 자료 없음';
   $('#financial-date').textContent = state.view === 'KR' ? `${financeNote} / ${treasuryNote}` : financeNote;
   if(!active){
     COLUMNS=[

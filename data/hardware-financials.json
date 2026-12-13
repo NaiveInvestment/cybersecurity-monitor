@@ -110,5 +110,38 @@
       "https://www.ememory.com.tw/Content/Upload/files/Webcastconference/2026/Q3/2026%20Q3%20Investor%20Conference%20Presentation%20Material_20261113_zh.pdf#page=6",
       "https://www.ememory.com.tw/Content/Upload/files/Webcastconference/2025/Q4/2025%20Q4%20Management%20Report_20260211_combined.pdf#page=1"
     ]
+  },
+  "2326": {
+    "currency": "JPY",
+    "ttmEnd": "2026-09",
+    "revenue": 11867,
+    "operatingIncome": 5555,
+    "netIncome": 3943,
+    "sources": [
+      "https://www.daj.jp/en/ir/pdf/FY0327_Second_Quarter_Consolidated_Financial_Results.pdf#page=1",
+      "https://daj.jp/en/ir/pdf/FY0326_Consolidated_Financial_Results.pdf#page=1"
+    ]
+  },
+  "LAES": {
+    "currency": "USD",
+    "ttmEnd": "2026-06",
+    "revenue": 24.578,
+    "operatingIncome": -50.724,
+    "netIncome": -41.953,
+    "sources": [
+      "https://www.sec.gov/Archives/edgar/data/1951222/000121390026099027/ea030520701ex99-2.pdf#page=107",
+      "https://www.sec.gov/Archives/edgar/data/1951222/000110465926037706/laes-20251231x20f.htm"
+    ]
+  },
+  "ARQQ": {
+    "currency": "USD",
+    "ttmEnd": "2026-03",
+    "revenue": 1.086,
+    "operatingIncome": -52.174,
+    "netIncome": -48.958,
+    "sources": [
+      "https://www.sec.gov/Archives/edgar/data/1859690/000110465926064890/arqq-20260331xex99d2.htm",
+      "https://www.sec.gov/Archives/edgar/data/1859690/000110465925119500/arqq-20250930x20f.htm"
+    ]
   }
 }
