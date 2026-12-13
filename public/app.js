@@ -741,7 +741,10 @@ async function main() {
   ]);
   sectorCatalog = catalog;
   baseQuotes = Object.fromEntries(catalog.all.map(s => [s.id, structuredClone(s.q)]));
-  bindScores(catalog.all, scores, renderTable);
+  bindScores(catalog.all, scores, renderTable, {
+    editor: meta.stockScoreEditor,
+    repo: meta.live?.repo,
+  });
   financials = annual;
   if (annual && extraAnnual && extraAnnual.workbookBaseDate === annual.workbookBaseDate) {
     const ordinary = new Set(annual.stocks.map(s => s.id));
