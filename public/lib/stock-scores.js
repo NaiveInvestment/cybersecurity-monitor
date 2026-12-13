@@ -1,3 +1,5 @@
+import { relayUrl } from "./relay.js";
+
 // Browser preferences override the latest shared score until that preference is cleared.
 const prefix = "csm.stock-score.";
 const scores = new Map();
@@ -14,7 +16,7 @@ export function readScore(id, fallback = initial.get(id)) {
 
 export const stockScore = id => scores.get(id);
 
-export function bindScores(stocks, defaults, render, { editor, repo } = {}) {
+export function bindScores(stocks, defaults, render, { editor, repo, relayConfig } = {}) {
   function setDefaults(next) {
     let changed = false;
     for (const { id } of stocks) {
@@ -28,22 +30,57 @@ export function bindScores(stocks, defaults, render, { editor, repo } = {}) {
   setDefaults(defaults);
 
   if (repo && !editor) {
-    const refresh = async () => {
+    let relay;
+    let receivedFromRelay = false;
+    let lookupAt = -Infinity;
+    let running = false;
+
+    async function loadJson(url) {
       try {
-        const version = Math.floor(Date.now() / 30000);
-        const url = "https://raw.githubusercontent.com/" + repo + "/stock-scores/stock-scores.json?v=" + version;
         const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4000) });
-        if (!response.ok) return;
-        const next = await response.json();
-        if (next && Object.getPrototypeOf(next) === Object.prototype && Object.values(next).every(Number.isFinite)) {
-          if (setDefaults(next)) render();
-        }
+        if (response.ok) return await response.json();
       } catch {
-        // Keep the most recent scores when the optional feed is unavailable.
+        // Keep the last scores available through intermittent connectivity.
       }
-    };
+      return null;
+    }
+
+    function apply(next) {
+      if (!next || Object.getPrototypeOf(next) !== Object.prototype || !Object.values(next).every(Number.isFinite)) {
+        return false;
+      }
+      if (setDefaults(next)) render();
+      return true;
+    }
+
+    async function refresh() {
+      if (document.hidden || running) return;
+      running = true;
+      try {
+        const now = Date.now();
+        const version = Math.floor(now / 30000);
+        if (relayConfig && now - lookupAt >= 60000) {
+          lookupAt = now;
+          const config = new URL(relayConfig);
+          config.searchParams.set("t", Math.floor(now / 60000));
+          relay = relayUrl((await loadJson(config))?.url) || relay;
+        }
+        if (relay && apply(await loadJson(new URL("/stock-scores.json", relay)))) {
+          receivedFromRelay = true;
+          return;
+        }
+        // A cached branch response can be older than a score already shown from the relay.
+        if (!receivedFromRelay) {
+          const url = "https://raw.githubusercontent.com/" + repo + "/stock-scores/stock-scores.json?v=" + version;
+          apply(await loadJson(url));
+        }
+      } finally {
+        running = false;
+      }
+    }
     void refresh();
     window.setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
   }
 
   const table = document.querySelector("#table-wrap");

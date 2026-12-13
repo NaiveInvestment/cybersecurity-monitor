@@ -744,6 +744,7 @@ async function main() {
   bindScores(catalog.all, scores, renderTable, {
     editor: meta.stockScoreEditor,
     repo: meta.live?.repo,
+    relayConfig: meta.live?.relayConfig,
   });
   financials = annual;
   if (annual && extraAnnual && extraAnnual.workbookBaseDate === annual.workbookBaseDate) {
