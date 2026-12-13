@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-10",
+ "asOf": "2026-12-13",
  "note": "국내 목록은 2026-11-02 사이버보안 섹터 35종목에 케이씨에스, 벨로크, 라닉스, 이노테나, 네이블, 오픈베이스를 추가한 41종목. 분야 태그와 해외 목록은 초안이며 사용자 확정 대상.",
  "segments": [
   {
@@ -357,6 +357,15 @@
    "desc": "모의해킹과 취약점 진단 플랫폼 OFFen",
    "listingDate": "2026-12-11",
    "listingSource": "https://enki.irpage.co.kr/"
+  },
+  {
+    "code": "340810",
+    "name": "시선AI",
+    "market": "KOSDAQ",
+    "seg": "identity",
+    "desc": "AI 얼굴인증과 바이오인식 출입통제",
+    "listingDate": "2023-05-19",
+    "listingSource": "https://kind.krx.co.kr/corpgeneral/corpList.do?currentPageSize=3000&method=searchCorpList"
   }
  ],
  "overseas": [

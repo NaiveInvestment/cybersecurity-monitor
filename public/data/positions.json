@@ -2007,6 +2007,47 @@
           "scope": "total"
         }
       }
+    },
+    {
+      "id": "340810",
+      "name": "시선AI",
+      "role": "iam",
+      "other": [],
+      "product": "AI 얼굴인증과 출입통제",
+      "issues": {},
+      "note": "얼굴인식 본인인증, 출입통제 단말기와 자동출입국심사대를 공급한다.",
+      "source": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002083",
+      "finance": {
+        "name": "시선AI",
+        "basis": "CFS",
+        "quarterReceipt": "20261116002083",
+        "annualReceipt": "20260320000005",
+        "rev": {
+          "quarter": 2942233603,
+          "currentYtd": 8727293682,
+          "priorYtd": 5264676911,
+          "priorYear": 13970253305,
+          "account": "Ⅰ.매출액",
+          "annualAccount": "Ⅰ.매출액"
+        },
+        "op": {
+          "quarter": -2914444880,
+          "currentYtd": -8466566546,
+          "priorYtd": -8780186387,
+          "priorYear": -11271052457,
+          "account": "Ⅳ.영업이익(손실)",
+          "annualAccount": "Ⅳ.영업이익(손실)"
+        },
+        "ni": {
+          "quarter": -3349628522,
+          "currentYtd": -9183007996,
+          "priorYtd": -13519426248,
+          "priorYear": -15164466214,
+          "account": "지배기업 소유주지분",
+          "annualAccount": "지배기업 소유주지분",
+          "scope": "parent"
+        }
+      }
     }
   ]
 }
