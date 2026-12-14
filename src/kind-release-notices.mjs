@@ -29,17 +29,30 @@ export function parseReleaseReview(html, notice, source) {
     if (/2\s*일\s*(?:동안|간)\s*40\s*%\s*이상\s*상승/.test(haltSection)) result.haltPriceRule = true;
   }
   const footnote = text.slice(review.index + review[0].length, review.index + review[0].length + 160);
-  const base = /5일\s*전날\s*(?:및|과|와)\s*15일\s*전날은\s*각각\s*\d{1,2}월\s*\d{1,2}일\s*(?:및|과|와)\s*(\d{1,2})월\s*(\d{1,2})일/.exec(footnote);
+  const base = /5일\s*전날\s*(?:및|과|와)\s*15일\s*전날은\s*각각\s*(\d{1,2})월\s*(\d{1,2})일\s*(?:및|과|와)\s*(\d{1,2})월\s*(\d{1,2})일/.exec(footnote);
   const condition = /15일\s*전날\s*\(\s*T\s*-\s*15\s*\)의\s*종가보다\s*(75|100)\s*%\s*이상\s*상승/.exec(criteria);
-  if (base && condition) {
-    const baseMonthDay = pad(base[1]) + "-" + pad(base[2]);
+  const condition5 = /(?:^|\D)5일\s*전날\s*\(\s*T\s*-\s*5\s*\)의\s*종가보다\s*(45|60)\s*%\s*이상\s*상승/.exec(criteria);
+  const asBaseDate = (month, day) => {
+    const baseMonthDay = pad(month) + "-" + pad(day);
     const baseYear = Number(date.slice(0, 4)) - Number(baseMonthDay > date.slice(5));
     const baseDate = baseYear + "-" + baseMonthDay;
     const baseTime = Date.parse(baseDate);
     if (Number.isFinite(baseTime) && new Date(baseTime).toISOString().slice(0, 10) === baseDate &&
         parsed - baseTime > 0 && parsed - baseTime <= 45 * 86400000) {
-      result.thresholdBaseDate = baseDate;
+      return baseDate;
+    }
+    return null;
+  };
+  if (base && condition) {
+    const date15 = asBaseDate(base[3], base[4]);
+    const date5 = asBaseDate(base[1], base[2]);
+    if (date15) {
+      result.thresholdBaseDate = date15;
       result.thresholdRate = Number(condition[1]);
+    }
+    if (date15 && date5 > date15 && condition5 &&
+        /모두\s*해당하지\s*(?:않을|아니할)/.test(criteria) && /최근\s*15일\s*종가\s*중\s*최고가/.test(criteria)) {
+      result.releaseRules = { date5, date15, rate5: Number(condition5[1]), rate15: Number(condition[1]) };
     }
   }
   return result;
@@ -90,7 +103,7 @@ export async function addReleaseReviews(official, stocks, today, request = fetch
     const { active, upcoming } = officialForStock(stock, official, today, []);
     for (const row of [...active, ...upcoming]) {
       if (!(row.level in title) || row.released || !isoDay.test(row.announced)) continue;
-      if (row.releaseReview && (row.level !== "warning" || row.releaseReview.haltPriceRule === true)) continue;
+      if (row.releaseReview?.releaseRules) continue;
       eligible.set(row, stock);
     }
   }
@@ -115,5 +128,31 @@ export function releaseReviewFor(row, sessions, today, history = [], cutoff = nu
   if (Number.isFinite(baseClose) && baseClose > 0 && [75, 100].includes(rate)) {
     context.threshold15 = { baseDate, baseClose, rate, price: baseClose * (100 + rate) / 100 };
   }
+  if (row.released || !review.nextSession || !review.releaseRules || !cutoff) return context;
+  const { date5, date15, rate5, rate15 } = review.releaseRules;
+  const prices = new Map(history.map(point => [point.date, point.close]));
+  function decisionFor(judgment) {
+    const date = sessions[judgment];
+    const followingDate = sessions[judgment + 1];
+    if (!date || !followingDate) return null;
+    const decision = { date, followingDate };
+    const start = sessions[judgment - 15];
+    const fifth = sessions[judgment - 5];
+    if (!start || sessions[judgment - 1] > cutoff || (date === review.date && (start !== date15 || fifth !== date5))) {
+      return decision;
+    }
+    const sample = sessions.slice(judgment - 15, judgment).map(day => prices.get(day));
+    if (!sample.every(price => Number.isFinite(price) && price > 0)) return decision;
+    const barriers = [prices.get(fifth) * (100 + rate5) / 100, prices.get(start) * (100 + rate15) / 100,
+      Math.max(...sample.slice(1))];
+    return { ...decision, below: Math.min(...barriers) };
+  }
+  const last = cutoff >= review.date ? decisionFor(sessions.indexOf(cutoff)) : null;
+  const judgedClose = prices.get(cutoff);
+  if (last?.followingDate >= today && judgedClose > 0 && judgedClose < last.below) {
+    return { ...context, nextDecision: { ...last, closeMet: true } };
+  }
+  const next = decisionFor(sessions.findIndex(day => day >= review.date && day >= today && day > cutoff));
+  if (next) context.nextDecision = next;
   return context;
 }

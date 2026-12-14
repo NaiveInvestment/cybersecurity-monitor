@@ -113,8 +113,16 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   if (transitions[stock.id]) {
     designation.transitions = transitions[stock.id];
     if (warning) {
-      const previous = sessions[sessions.indexOf(warning.effective) - 1];
-      designation.transitions.designationClose = regular.find(point => point.date === previous)?.close;
+      const designationPrevious = sessions[sessions.indexOf(warning.effective) - 1];
+      designation.transitions.designationClose = regular.find(point => point.date === designationPrevious)?.close;
+      const preview = designation.transitions.haltPreview;
+      if (preview && preview.date === close?.date) {
+        const index = sessions.indexOf(preview.date);
+        if (sessions[index - 1] === previous?.date && sessions[index - 2] === preview.baseDate &&
+            sessions[index + 1] === preview.possibleHaltDate) {
+          preview.settledBase = regular.find(point => point.date === preview.baseDate)?.close;
+        }
+      }
     }
   }
   return [stock.id, { official: designation, prices, officialClose,

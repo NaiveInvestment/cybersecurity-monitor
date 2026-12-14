@@ -31,13 +31,13 @@
 .alerts-source { margin-top: 11px; font-size: 12px; }
 .alerts-source a, .alerts-source-link { color: var(--brand); text-underline-offset: 2px; text-decoration: underline; }
 .alerts-table-overview { min-width: 780px; font-size: 14px; }
-.alerts-table-overview col:nth-child(1) { width: 18%; }
-.alerts-table-overview col:nth-child(2) { width: 10%; }
-.alerts-table-overview col:nth-child(3) { width: 9%; }
-.alerts-table-overview col:nth-child(4) { width: 15%; }
-.alerts-table-overview col:nth-child(5) { width: 14%; }
-.alerts-table-overview col:is(:nth-child(6), :nth-child(7)) { width: 12%; }
-.alerts-table-overview col:nth-child(8) { width: 10%; }
+.alerts-table-overview col:nth-child(1) { width: 15%; }
+.alerts-table-overview col:nth-child(2) { width: 11%; }
+.alerts-table-overview col:nth-child(3) { width: 8%; }
+.alerts-table-overview col:nth-child(4) { width: 10%; }
+.alerts-table-overview col:nth-child(5) { width: 35%; }
+.alerts-table-overview col:nth-child(6) { width: 12%; }
+.alerts-table-overview col:nth-child(7) { width: 9%; }
 .alerts-table.alerts-table-overview :is(th, td) {
   width: auto; height: 38px; padding: 7px 10px; vertical-align: middle; white-space: nowrap;
 }
@@ -50,13 +50,14 @@
 .alerts-table-overview .alerts-stock { color: var(--ink); text-decoration: none; }
 .alerts-table-overview .alerts-stock:is(:hover, :focus-visible) { color: var(--brand); text-decoration: underline; }
 .alerts-num { text-align: right; }
-.alerts-table-overview :is(.change-up, .gap-down) { color: var(--up); }
+.alerts-table-overview .change-up { color: var(--up); }
 .alerts-table-overview .change-down { color: var(--down); }
-.alerts-table-overview .gap-up { color: var(--good); }
 .alerts-table-overview sup { margin-inline-start: 2px; color: var(--muted); font-size: 11px; }
-.alerts-basis { color: var(--muted); font-size: 11px; }
-.alerts-halt { white-space: normal; line-height: 1.35; }
-.alerts-halt strong { color: var(--ink); }
+.alerts-decision { white-space: normal; line-height: 1.37; }
+.alerts-decisions .alerts-decision + .alerts-decision { margin-top: 4px; }
+.alerts-decision strong, .alerts-distance { color: var(--ink); white-space: nowrap; }
+.alerts-distance { font-weight: 500; }
+.alerts-decision-note { white-space: nowrap; }
 .alerts-price-note {
   position: sticky; left: 0; margin: 0; padding: 9px 10px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all;
@@ -73,16 +74,18 @@
   .alerts-table:not(.alerts-table-overview) thead th:nth-child(2) { width: 33%; }
   .alerts-table:not(.alerts-table-overview) thead th:last-child { width: 40%; }
   .alerts-table th, .alerts-table td { padding: 9px 7px; }
-  .alerts-table-overview col:nth-child(1) { width: 111px; }
-  .alerts-table-overview col:nth-child(2) { width: 76px; }
-  .alerts-table-overview col:nth-child(3) { width: 58px; }
-  .alerts-table-overview col:nth-child(4) { width: 106px; }
-  .alerts-table-overview col:nth-child(5) { width: 115px; }
-  .alerts-table-overview col:nth-child(6) { width: 100px; }
-  .alerts-table-overview col:nth-child(7) { width: 105px; }
-  .alerts-table-overview col:nth-child(8) { width: 96px; }
+  .alerts-table-overview { min-width: 600px; }
+  .alerts-table-overview col:nth-child(1) { width: 88px; }
+  .alerts-table-overview col:nth-child(2) { width: 68px; }
+  .alerts-table-overview col:nth-child(3), .alerts-table-overview tr > :nth-child(3) { display: none; }
+  .alerts-table-overview col:nth-child(4) { width: 62px; }
+  .alerts-table-overview col:nth-child(5) { width: 133px; }
+  .alerts-table-overview col:nth-child(6) { width: 125px; }
+  .alerts-table-overview col:nth-child(7) { width: 124px; }
   .alerts-table.alerts-table-overview :is(th, td) { padding-inline: 6px; }
   .alerts-table-overview .alerts-stock { white-space: normal; }
+  .alerts-table-overview th:is(:nth-child(2), :nth-child(4)), .alerts-table-overview td:nth-child(4) { white-space: normal; }
+  .alerts-table-overview .alerts-status { font-size: 12px; }
   .alerts-desktop { display: none; }
   .alerts-mobile { display: block; }
 }

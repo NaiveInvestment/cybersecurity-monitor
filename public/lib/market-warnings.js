@@ -25,7 +25,14 @@ export function kosdaqPriceLevel(value) {
   return Math.ceil(value / step) * step;
 }
 
-function freshRegular(quote, now) {
+export function kosdaqPriceBelow(value) {
+  if (!usablePrice(value) || value <= 1) return null;
+  const lower = Math.ceil(value) - 1;
+  const [, step] = quoteSteps.find(([ceiling]) => lower < ceiling);
+  return Math.floor(lower / step) * step;
+}
+
+export function freshRegular(quote, now) {
   const at = Date.parse(quote?.at);
   if (quote?.nxt || quote?.st !== "OPEN" || !usablePrice(quote.p) || !Number.isFinite(at) ||
       now - at > 180000 || at > now + 5000 || localDay(at) !== localDay(now)) return false;
