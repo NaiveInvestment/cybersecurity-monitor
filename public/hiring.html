@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko" data-default-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>보안기업 채용 | 사이버보안 모니터</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<script>
+try {
+  if (!localStorage.getItem('csm-theme')) document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+} catch {}
+</script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="hiring.css">
+</head>
+<body class="reading hiring">
+<header class="top">
+  <a class="brand" href="index.html" aria-label="사이버보안 모니터 첫 화면">
+    <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 2 4v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m6.5 11 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>사이버보안 모니터</span>
+  </a>
+  <nav aria-label="페이지">
+    <a href="index.html">종목</a>
+    <a href="trading.html">매매 화면</a>
+    <a href="news.html">뉴스</a>
+    <a href="market-composition.html">시총 구성</a>
+    <a href="spending.html">보안 지출</a>
+    <a href="events.html">주요 이벤트</a>
+    <a href="positions.html">밸류체인</a>
+    <a href="hiring.html" aria-current="page">채용</a>
+    <a href="links.html">해외 연결</a>
+  </nav>
+  <div class="status"><button type="button" class="theme-btn" data-theme-toggle>라이트 모드</button></div>
+  <span class="company-name" lang="en">Capital Research &amp; FOEM Invest</span>
+</header>
+
+<main id="hire">
+  <div class="heading">
+    <div><h1>보안기업 채용</h1><p id="asof" aria-live="polite">자료를 불러오는 중입니다.</p></div>
+    <div class="picks">
+      <label>기업<select id="firm" aria-label="기업 선택"></select></label>
+      <label>직무<select id="role" aria-label="직무 선택"></select></label>
+      <button id="reset">전체 보기</button>
+    </div>
+  </div>
+  <div id="warning" role="status"></div>
+  <div id="controls" class="lineup"></div>
+  <div id="view"></div>
+  <details class="guide"><summary>집계 기준과 원문 출처</summary>
+    <p>고용24의 국내 43개사 검색에서 고용주가 일치하는 공고를 묶었습니다. 한 공고 안에서 직무가 여럿이면 통합 공채로, 분리하기 어려운 경우에는 기타로 표시합니다. 같은 회사의 유사 공고나 재게시는 남을 수 있습니다. 검색에서 보이지 않는 회사도 채용할 수 있습니다.</p>
+    <p>인원은 모집란이 양의 정수인 경우만 합산했습니다. 0명, ○명, 미기재는 미공개입니다. 실제 입사 인원은 알 수 없습니다. 공고당 대표 직무를 한 개 부여하며 AI 부서의 관제 인력은 관제로, AI 솔루션과 모델을 만드는 일은 AI, AX 개발로 구분합니다. 직책은 공고 제목에 나온 표현입니다.</p>
+    <p>직원 수는 <a href="https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS002&amp;apiId=2019011" target="_blank" rel="noopener">OpenDART 직원 현황</a>의 2026년 6월 말 공시 합계입니다. 한 회사의 공고 수 또는 공개 모집 인원을 직원 수로 나눠 100을 곱합니다. 회사별 직원 수를 누르면 공시를 엽니다. 아이씨티케이는 세부 인원 합산과 공시 합계가 1명 달라 공시 합계 75명을 사용했습니다. 엔키화이트햇은 같은 기준일 수치가 없습니다.</p>
+    <p>이전 대비는 전일, 7일 또는 28일 전과 모두 조회한 기업에서 관측한 공고 묶음의 차이입니다. 과거 자료가 없으면 표시하지 않습니다. 신규 후보는 직전 성공일 이후 등록된 공고 중 최근 56일 안에 관측한 제목과 원천 번호가 없는 항목입니다. 첫 관측, 재등장, 대체, 장기 공고를 구분합니다.</p>
+    <p>사람인 표본과 보충 공고는 12월 14일 별도 조사 자료입니다. 고용24와 겹칠 수 있어 합산하지 않습니다. 공채 회차는 자소설닷컴의 지원 항목 기준으로, 안랩의 2026년 11월에는 자회사 10개를 제외했습니다. 모집 인원과 구분해 보세요.</p>
+  </details>
+</main>
+<script type="module" src="hiring.js"></script>
+</body>
+</html>
