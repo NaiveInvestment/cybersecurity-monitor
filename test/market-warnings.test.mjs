@@ -326,7 +326,10 @@ test("Monday's thresholds are ready before the first KRX trade and stay pending 
   const friday = "2026-11-27";
   const anchor = { date: "2026-11-23", close: 115300 };
   const plan = { date: monday, tradingSession: true, previousDate: friday, previousClose: 174000,
-    checks: [{ id: "shortAccounts", days: 5, threshold: 45, baseDate: anchor.date, prior: 114500 }],
+    checks: [
+      { id: "shortAccounts", days: 5, threshold: 45, baseDate: anchor.date, prior: 114500 },
+      { id: "medium", days: 15, threshold: 100 },
+    ],
     overheat: { average: 103120 }, annual: { baseDate: "2025-11-28", baseClose: 60200, baseIndex: 912.67 } };
   const closed = { date: friday, close: 174500, nextAlertBases: { 5: anchor }, nextHigh14: 174500,
     nextAverageClose: 102942.5, annualBases: { "2025-11-28": 60200 } };
@@ -352,6 +355,7 @@ test("Monday's thresholds are ready before the first KRX trade and stay pending 
       assert.equal(view.prices.close, null);
       assert.equal(view.prices.checks[0].pricePass, null);
       assert.equal(kosdaqPriceLevel(view.prices.checks[0].cutoffPrice), 167200);
+      assert.equal(view.prices.checks[1].cutoffPrice, null);
       assert.equal(view.previousClose, 174500);
       const heat = shortHeatView(view, nxt, snapshot, stamp);
       assert.equal(heat.date, monday);

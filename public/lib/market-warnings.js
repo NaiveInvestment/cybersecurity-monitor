@@ -68,7 +68,7 @@ export function warningPriceView(row, quote, indexQuote, now = Date.now(), snaps
   if (!intraday && basis?.date === today && basis.tradingSession && closed?.date !== today) {
     const checks = basis.checks.map(rule => {
       const anchor = previous?.nextAlertBases?.[rule.days];
-      const prior = anchor?.date === rule.baseDate ? anchor.close : null;
+      const prior = anchor?.date && anchor.date === rule.baseDate ? anchor.close : null;
       return { ...rule, prior, cutoffPrice: usablePrice(prior) ? Math.ceil(prior * (100 + rule.threshold) / 100) : null,
         result: null, pricePass: null, indexReturn: null };
     });

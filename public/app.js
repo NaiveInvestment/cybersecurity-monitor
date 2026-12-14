@@ -596,9 +596,21 @@ function restoreCloudQuotes(cloud) {
 
 function selectView(view) {
   state.view = view;
+  clearUnavailableSector();
   press($("#view-switch"), "view", view);
   renderTable();
   renderStatus();
+}
+
+function clearUnavailableSector() {
+  if (state.segs.size && !stocksForSectors(sectorCatalog, currentSectorGroups(), state.segs, state.view).length) {
+    state.segs.clear();
+  }
+}
+
+function clearStockFilters() {
+  state.segs.clear();
+  state.query = $("#search").value = "";
 }
 
 function saveStockSelection() {
@@ -623,7 +635,8 @@ function restoreStockSelection() {
     if (query) Object.assign(state, { query, view: quantumPage ? "KR" : "ALL" });
   }
   const valid = new Set(currentSectorGroups().map(g=>g.id));
-  state.segs = new Set([...state.segs].filter(id=>valid.has(id)));
+  state.segs = new Set([...state.segs].filter(id=>valid.has(id)).slice(-1));
+  clearUnavailableSector();
   $("#sector-order").value = state.sectorOrder;
   $("#sector-kind-label").hidden = !quantumPage;
   $("#sector-kind").value = state.sectorKind;
@@ -669,16 +682,15 @@ function bind() {
     renderTable();
   });
   $("#clear-stock-filters").addEventListener("click", () => {
-    state.segs.clear();
-    state.query = $("#search").value = "";
+    clearStockFilters();
     renderTable();
   });
   $("#seg-chips").addEventListener("click", event => {
     const button = event.target.closest("tr[data-sector-row]")?.querySelector("button");
     if (!button || button.disabled) return;
     const id = button.dataset.seg;
-    if (!id) state.segs.clear();
-    else if (!state.segs.delete(id)) state.segs.add(id);
+    if (!id) clearStockFilters();
+    else state.segs = state.segs.has(id) ? new Set() : new Set([id]);
     renderTable();
   });
   $("#table-wrap").addEventListener("click", (event) => {

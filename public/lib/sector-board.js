@@ -26,7 +26,7 @@ export function drawSectorBoard(root, groups, catalog, state, quantumPage) {
         '<span>'+fmtPct(value,2)+'</span>'+partial+'</td>';
     }).join("");
     return '<tr data-sector-row="'+row.id+'" class="'+(active?'selected':'')+'"><th scope="row"><button type="button" data-seg="'+row.id+
-      '" aria-pressed="'+active+'"'+(unavailable?' disabled':'')+'>'+esc(row.label)+'</button></th><td class="sector-n">'+count+'</td>'+cells+'</tr>';
+      '" aria-pressed="'+active+'"'+(row.id && (unavailable || row.size===0)?' disabled':'')+'>'+esc(row.label)+'</button></th><td class="sector-n">'+count+'</td>'+cells+'</tr>';
   };
   const table=part=>'<table aria-label="분야별 동일가중 수익률"><colgroup><col class="name-col"><col class="size-col"><col span="3"></colgroup><thead><tr><th scope="col">분야</th><th scope="col" aria-label="구성 종목 수">종목 수</th>'+
     PERIODS.map(p=>'<th scope="col">'+p.id+'</th>').join("")+'</tr></thead><tbody>'+part.map(makeRow).join("")+'</tbody></table>';
