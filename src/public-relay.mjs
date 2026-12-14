@@ -52,10 +52,34 @@ export function publicSectorSnapshot(snapshot, codes) {
   return indices.KOSPI && indices.KOSDAQ && Object.keys(quotes).length ? { quotes, indices } : null;
 }
 
-export function createQuoteRelay({ getPayload, ids, getSector, sectorCodes = [], origin = "https://naiveinvestment.github.io" }) {
-  return createServer((req, res) => {
+function publicMarketWarnings(input, domesticIds) {
+  if (!input?.stocks || !Number.isFinite(Date.parse(input.checkedAt)) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(input.officialDate)) return null;
+  const stocks = Object.fromEntries(domesticIds.flatMap(id => {
+    const row = input.stocks[id];
+    if (!row) return [];
+    const { official, prices, officialClose, intraday, nextSession } = row;
+    return [[id, { official, prices, officialClose, intraday, nextSession }]];
+  }));
+  return Object.keys(stocks).length > 0 ? {
+    checkedAt: input.checkedAt, officialCheckedAt: input.officialCheckedAt,
+    officialDate: input.officialDate, stocks,
+  } : null;
+}
+
+export function createQuoteRelay({ getPayload, ids, getSector, getMarketWarnings, marketWarningIds = [],
+  sectorCodes = [], origin = "https://naiveinvestment.github.io" }) {
+  return createServer(async (req, res) => {
     const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": origin, "Vary": "Origin" };
-    if (req.url?.split("?")[0] !== "/live.json" || req.method !== "GET") { res.writeHead(404, headers).end('{}'); return; }
+    const pathname = req.url?.split("?")[0];
+    if (req.method !== "GET") { res.writeHead(404, headers).end('{}'); return; }
+    if (pathname === "/market-warnings.json" && getMarketWarnings) {
+      const input = await Promise.resolve().then(getMarketWarnings).catch(() => null);
+      const warnings = publicMarketWarnings(input, marketWarningIds);
+      res.writeHead(warnings ? 200 : 503, headers).end(JSON.stringify(warnings ?? {}));
+      return;
+    }
+    if (pathname !== "/live.json") { res.writeHead(404, headers).end('{}'); return; }
     const payload = publicQuotes(getPayload(), ids);
     if (!payload) { res.writeHead(503, headers).end('{}'); return; }
     if (getSector && new URL(req.url, "http://localhost").searchParams.get("sector") === "1") {

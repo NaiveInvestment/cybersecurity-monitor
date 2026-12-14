@@ -2,6 +2,7 @@ import { esc, fmtKst, fmtPct, fmtPrice, loadJson, initTheme } from "./common.js"
 import { bindMarketWarnings, showMarketWarnings, updateMarketWarningPrices, validOfficial } from "./lib/market-warnings.js";
 import { marketWarningBoard } from "./lib/warning-board.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
+import { relayUrl } from "./lib/relay.js";
 
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
@@ -171,14 +172,43 @@ function updateQuotes(payload) {
   }
 }
 
-async function refreshWarnings() {
-  if (document.hidden) return;
-  const next = await loadJson("data/market-warnings.json").catch(() => null);
-  const changed = next?.checkedAt && next.checkedAt > (warnings?.checkedAt || "");
-  if (changed) warnings = next;
-  render();
-  const stock = $("#market-warning-dialog").open ? dialogStock() : null;
-  if (stock) warningDialog(stock, changed);
+function warningFeed(relayConfig) {
+  let relay;
+  let discoveredAt = -Infinity;
+  let running = false;
+
+  async function fetchWarnings(url) {
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      return response.ok ? await response.json() : null;
+    } catch { return null; }
+  }
+
+  return async function refreshWarnings() {
+    if (document.hidden || running) return;
+    running = true;
+    try {
+      const now = Date.now();
+      if (relayConfig && now - discoveredAt >= 60000) {
+        discoveredAt = now;
+        const config = new URL(relayConfig);
+        config.searchParams.set("t", Math.floor(now / 60000));
+        relay = relayUrl((await fetchWarnings(config))?.url) || relay;
+      }
+      const current = relay && await fetchWarnings(new URL("/market-warnings.json", relay));
+      const currentAt = Date.parse(current?.checkedAt);
+      const previousAt = Date.parse(warnings?.checkedAt) || 0;
+      const next = current?.stocks && currentAt >= previousAt
+        ? current : await fetchWarnings("data/market-warnings.json");
+      const changed = next?.stocks && Date.parse(next.checkedAt) > previousAt;
+      if (changed) warnings = next;
+      render();
+      const stock = $("#market-warning-dialog").open ? dialogStock() : null;
+      if (stock) warningDialog(stock, changed);
+    } finally {
+      running = false;
+    }
+  };
 }
 
 async function refreshHeat(path) {
@@ -236,8 +266,9 @@ async function main() {
   });
   const repo = metadata?.live?.repo;
   const heatPath = repo ? `https://raw.githubusercontent.com/${repo}/short-heat/short-heat.json` : "data/short-heat.json";
+  const refreshWarnings = warningFeed(metadata?.live?.relayConfig);
   const refresh = () => { void refreshHeat(heatPath); void refreshWarnings(); };
-  void refreshHeat(heatPath);
+  refresh();
   setInterval(refresh, 60000);
   document.addEventListener("visibilitychange", refresh);
 }

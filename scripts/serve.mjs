@@ -81,12 +81,15 @@ if (liveMode) {
   buildAtStartup();
   const universe = loadTrackedUniverse();
   const sectorCodes = comparisonSectorCodes();
-  const publicCodes = [...new Set([...sectorCodes, ...loadUniverse().stocks.filter(s => s.kind === "KR").map(s => s.code)])];
+  const publicDomestic = loadUniverse().stocks.filter(s => s.kind === "KR");
+  const publicCodes = [...new Set([...sectorCodes, ...publicDomestic.map(s => s.code)])];
   live = new LocalLive({ universe, sectorCodes, log });
   live.start();
   createQuoteRelay({
     getPayload: () => live.snapshot(), ids: universe.stocks.map(s => s.id),
     getSector: () => live.sectorSnapshot(), sectorCodes: publicCodes,
+    getMarketWarnings: async () => JSON.parse(await readFile(join(root, "data", "market-warnings.json"), "utf8")),
+    marketWarningIds: publicDomestic.map(s => s.id),
   })
     .listen(8859, "127.0.0.1", () => log("공개 시세 전용 중계 8859"));
   setInterval(rebuildInBackground, REBUILD_MS).unref();
