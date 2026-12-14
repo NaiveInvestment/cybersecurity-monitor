@@ -6,6 +6,7 @@ import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
 import { noticeWindow, resolveMarketWarningNotices } from "../src/market-warning-notices.mjs";
 import { addReleaseReviews, releaseReviewFor } from "../src/kind-release-notices.mjs";
+import { marketTransitionNotices } from "../src/warning-transitions.mjs";
 import { fetchKrxDailyCloses } from "../src/krx-daily-closes.mjs";
 import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
 
@@ -52,6 +53,7 @@ const [indices, histories, regularCloses, marketQuotes, statusChecks, notices] =
 const byMarket = Object.fromEntries(indices);
 const { official, errors, officialCheckedAt, fallbackLevels } = notices;
 if (fallbackLevels.length < 3) await addReleaseReviews(official, stocks, today);
+const transitions = await marketTransitionNotices(official, stocks, today);
 
 // The overnight build also prepares the next KRX session before its first quote.
 const calendarScript = [
@@ -60,7 +62,7 @@ const calendarScript = [
   "print(json.dumps(days.strftime('%Y-%m-%d').tolist()))",
 ].join("\n");
 const sessions = JSON.parse(execFileSync(process.platform === "win32" ? "python" : "python3",
-  ["-c", calendarScript, addDays(today, -21), addDays(today, 21)], { encoding: "utf8" }));
+  ["-c", calendarScript, addDays(today, -45), addDays(today, 21)], { encoding: "utf8" }));
 
 const rows = Object.fromEntries(stocks.map((stock, index) => {
   const benchmark = byMarket[stock.market] || [];
@@ -79,7 +81,10 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
     if (idx < 1) return null;
     const previous = sessions[idx - 1];
     const bases = intradayPriceBases(history, benchmark, target, previous, previous);
-    return bases && { ...bases, tradingSession: true };
+    const warningDay = warning && target >= warning.effective ?
+      1 + regular.filter(point => point.date >= warning.effective && point.date < target).length : null;
+    return bases && { ...bases, tradingSession: true, followingDate: sessions[idx + 1],
+      twoSessionsAgo: sessions[idx - 2], warningDay };
   }
   const next = sessions.find(day => day > today);
   const latest = permittedDates.at(-1);
@@ -99,7 +104,19 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
     designation.recheck = ["투자주의", "투자경고", "투자위험"].includes(crossCheck.value) ? crossCheck.value : "";
   }
   const prices = priceChecks(history, benchmark, cutoff);
-  const officialClose = regular.find(point => point.date <= cutoff) || null;
+  const latestRegular = regular.findIndex(point => point.date <= cutoff);
+  const close = regular[latestRegular];
+  const previous = latestRegular >= 0 ? regular[latestRegular + 1] : null;
+  const officialClose = close ? { ...close, previousClose: previous?.close, previousDate: previous?.date } : null;
+  const warning = designation.active.find(row => row.level === "warning");
+  delete designation.warningPreviewCandidate;
+  if (transitions[stock.id]) {
+    designation.transitions = transitions[stock.id];
+    if (warning) {
+      const previous = sessions[sessions.indexOf(warning.effective) - 1];
+      designation.transitions.designationClose = regular.find(point => point.date === previous)?.close;
+    }
+  }
   return [stock.id, { official: designation, prices, officialClose,
     intraday: sessionBases(today), nextSession: nextReady ? sessionBases(next) : null }];
 }));

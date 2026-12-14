@@ -100,20 +100,23 @@ export function officialForStock(stock, results, today, sessions, tracked = {}) 
     row.level === "attention" && recentSessions.has(row.effective)).sort(compareDate) : null;
   const unresolved = Object.values(results).flatMap(result => result?.rows || []).some(row =>
     row.code === stock.code.slice(0, 5) && !preferred.test(stockName(row.name)) && !matchesStock(stock, row));
-  const notices = rows.filter(n => n.level === "attention" && /투자경고.*예고/.test(n.reason) && n.effective <= today).sort(compareDate);
+  const notices = rows.filter(n => n.level === "attention" && /투자경고.*예고/.test(n.reason) &&
+    n.announced <= today && !rows.some(r => r.level !== "attention" && r.effective >= n.effective && r.effective <= today))
+    .sort(compareDate);
+  const warningPreviewCandidate = notices[0];
   let monitoring;
   for (const n of notices) {
     const key = [n.level, n.announced, n.effective, n.reason].join("/");
     const terms = tracked[key]?.terms;
-    if (!isoDay(terms?.end) || terms.end < today || rows.some(r => r.level !== "attention"
-        && r.effective >= n.effective && r.effective <= today)) continue;
+    if (n.effective > today || !isoDay(terms?.end) || terms.end < today) continue;
     const rules = (Array.isArray(terms.rules) ? terms.rules : []).filter(id =>
       ["quick", "short", "medium"].includes(id) && terms.priceOnlyRules?.includes(id)
       && typeof terms.highByRule?.[id] === "boolean").map(id => ({ id, high: terms.highByRule[id] }));
     monitoring = { effective: n.effective, end: terms.end, rules };
     break;
   }
-  return { active, upcoming, attentionHistory, ...(recentRelease ? { recentRelease } : {}), ...(monitoring ? { monitoring } : {}),
+  return { active, upcoming, attentionHistory, warningPreviewCandidate,
+    ...(recentRelease ? { recentRelease } : {}), ...(monitoring ? { monitoring } : {}),
     complete: !unresolved && Object.keys(kinds).every(level => results[level] != null) };
 }
 

@@ -55,6 +55,8 @@
 .alerts-table-overview .gap-up { color: var(--good); }
 .alerts-table-overview sup { margin-inline-start: 2px; color: var(--muted); font-size: 11px; }
 .alerts-basis { color: var(--muted); font-size: 11px; }
+.alerts-halt { white-space: normal; line-height: 1.35; }
+.alerts-halt strong { color: var(--ink); }
 .alerts-price-note {
   position: sticky; left: 0; margin: 0; padding: 9px 10px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all;
@@ -71,7 +73,7 @@
   .alerts-table:not(.alerts-table-overview) thead th:nth-child(2) { width: 33%; }
   .alerts-table:not(.alerts-table-overview) thead th:last-child { width: 40%; }
   .alerts-table th, .alerts-table td { padding: 9px 7px; }
-  .alerts-table-overview col:nth-child(1) { width: 124px; }
+  .alerts-table-overview col:nth-child(1) { width: 111px; }
   .alerts-table-overview col:nth-child(2) { width: 76px; }
   .alerts-table-overview col:nth-child(3) { width: 58px; }
   .alerts-table-overview col:nth-child(4) { width: 106px; }
@@ -80,6 +82,7 @@
   .alerts-table-overview col:nth-child(7) { width: 105px; }
   .alerts-table-overview col:nth-child(8) { width: 96px; }
   .alerts-table.alerts-table-overview :is(th, td) { padding-inline: 6px; }
+  .alerts-table-overview .alerts-stock { white-space: normal; }
   .alerts-desktop { display: none; }
   .alerts-mobile { display: block; }
 }

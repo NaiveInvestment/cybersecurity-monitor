@@ -1,9 +1,67 @@
-import { validOfficial, warningActions, warningPriceView, warningSchedule } from "./market-warnings.js";
+import { kosdaqPriceLevel, validOfficial, warningActions, warningPriceView, warningSchedule } from "./market-warnings.js";
 
 const severity = { danger: 3, warning: 2, attention: 1 };
 const priceOrder = { hit: 0, near: 1, below: 2, partial: 3, unknown: 4 };
 const kindDate = now => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 const compareName = (a, b) => a.stock.name.localeCompare(b.stock.name, "ko") || a.stock.id.localeCompare(b.stock.id);
+
+export function firstWarningHaltCheck(row, notice, stock, today) {
+  if (!row?.official?.complete || notice?.level !== "warning" || stock.market !== "KOSDAQ") return null;
+  const close = row?.officialClose;
+  const session = [row?.intraday, row?.nextSession].find(item =>
+    item?.tradingSession && item.previousDate === close?.date && item.date >= today);
+  const transitions = row?.official?.transitions;
+  if (transitions?.halted) return null;
+  const preview = transitions?.haltPreview;
+  const published = preview?.date >= today && (!session || session.date === preview.date) ? {
+    date: preview.date, possibleHaltDate: preview.possibleHaltDate, source: preview.source,
+  } : null;
+  const firstDay = close?.date === notice?.effective;
+  const designationClose = firstDay ? close?.previousClose : transitions?.designationClose;
+  if (notice.releaseReview?.haltPriceRule !== true || !close?.date || close.date < notice.effective ||
+      (!firstDay && !transitions?.haltChecked) || !(session?.followingDate > session?.date) ||
+      !session.twoSessionsAgo || close.previousDate !== session.twoSessionsAgo ||
+      (published && (preview.baseDate !== close.previousDate || preview.possibleHaltDate !== session.followingDate)) ||
+      ![close.close, close.previousClose, designationClose].every(price => Number.isFinite(price) && price > 0)) return published;
+  const threshold = Math.max(close.close + 1, designationClose + 1, Math.ceil(close.previousClose * 140 / 100));
+  return { date: session.date, possibleHaltDate: session.followingDate, price: kosdaqPriceLevel(threshold),
+    ...(published ? { source: published.source } : {}) };
+}
+
+export function escalationPrice(row, stock, stage, heat, today) {
+  if (!row?.official?.complete || stock.market !== "KOSDAQ") return null;
+  const lastClose = row.officialClose;
+  const session = [row.intraday, row.nextSession].find(item => item?.tradingSession &&
+    item.date >= today && item.previousDate === lastClose?.date);
+  const preview = row.official.transitions?.[stage + "Preview"];
+  if (!session) return preview?.until >= today ?
+    { source: preview.source, ...(preview.effective >= today ? { date: preview.effective } : {}) } : null;
+  const official = preview?.effective <= session.date && preview.until >= session.date ? preview : null;
+  if (stage === "danger" && !official && session.warningDay > 0 && session.warningDay < 3) {
+    return { awaitingWindow: true };
+  }
+  const nextHeat = heat?.closed?.date === session.previousDate && heat.closed.close === lastClose.close ? heat.closed : null;
+  const currentHeat = heat?.live?.date === session.date ? heat.live : null;
+  const anchors = nextHeat?.nextAlertBases ?? currentHeat?.alertBases;
+  const sameClose = session.previousClose === lastClose.close;
+  const high = nextHeat?.nextHigh14 ?? currentHeat?.high14 ?? (sameClose ? session.high14 : null);
+  const rules = official ? official.rules : [
+    { days: 3, percent: stage === "danger" ? 45 : 100 },
+    { days: 5, percent: 60 },
+    { days: 15, percent: 100 },
+  ];
+  const prices = rules.flatMap(({ days, percent, multiple }) => {
+    if (stage === "danger" && !official && !(session.warningDay >= days)) return [];
+    const basis = session.checks.find(rule => rule.days === days && rule.multiple);
+    const anchor = anchors?.[days];
+    const close = basis?.baseDate && anchor?.date === basis.baseDate ? anchor.close : sameClose ? basis?.prior : null;
+    if (!(close > 0) || !(high > 0)) return [];
+    const price = kosdaqPriceLevel(Math.max(high, Math.ceil(close * (100 + percent) / 100)));
+    return [{ date: session.date, price, days, percent, multiple, source: official?.source ?? null }];
+  });
+  return prices.sort((a, b) => a.price - b.price)[0] ??
+    (official ? { date: session.date, source: official.source } : null);
+}
 
 export function priceProximity(row, stock, index, shortHeat, now) {
   const view = warningPriceView(row, stock.q, index, now, shortHeat);
@@ -30,13 +88,18 @@ export function marketWarningBoard(stocks, warnings, indices, shortHeat, now = D
     const upcoming = official?.upcoming?.[0];
     const first = designations[0];
     const base = { stock, upcoming, officialClose: row?.officialClose };
+    const heat = shortHeat?.stocks?.[stock.id];
     if (first) {
       const recent = official.complete ? official.recentRelease : null;
       active.push({ ...base, first, reasons: [...new Set(designations.map(item => item.reason).filter(Boolean))],
+        haltCheck: firstWarningHaltCheck(row, first, stock, today),
+        escalation: first.level === "warning" ? escalationPrice(row, stock, "danger", heat, today) :
+          first.level === "attention" ? escalationPrice(row, stock, "warning", heat, today) : null,
+        escalationStage: first.level === "warning" ? "danger" : "warning",
         schedule: warningSchedule(first, recent, today) });
     } else if (official?.complete) {
-      const heat = shortHeat?.stocks?.[stock.id];
-      watch.push({ ...base, proximity: priceProximity(row, stock, indices?.[stock.market]?.q, heat, now) });
+      watch.push({ ...base, proximity: priceProximity(row, stock, indices?.[stock.market]?.q, heat, now),
+        escalation: escalationPrice(row, stock, "warning", heat, today), escalationStage: "warning" });
     } else {
       waiting.push({ ...base, recheck: official?.recheck || null });
     }
@@ -44,7 +107,7 @@ export function marketWarningBoard(stocks, warnings, indices, shortHeat, now = D
   const decisionDate = entry => entry.first.releaseReview?.date || entry.first.released || "9999-12-31";
   active.sort((a, b) => severity[b.first.level] - severity[a.first.level] ||
     decisionDate(a).localeCompare(decisionDate(b)) || compareName(a, b));
-  watch.sort((a, b) => Number(Boolean(b.upcoming)) - Number(Boolean(a.upcoming)) ||
+  watch.sort((a, b) => Number(Boolean(b.upcoming || b.escalation?.source)) - Number(Boolean(a.upcoming || a.escalation?.source)) ||
     priceOrder[a.proximity.state] - priceOrder[b.proximity.state] ||
     (a.proximity.remaining ?? Infinity) - (b.proximity.remaining ?? Infinity) || compareName(a, b));
   waiting.sort(compareName);

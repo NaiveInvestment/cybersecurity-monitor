@@ -24,6 +24,10 @@ export function parseReleaseReview(html, notice, source) {
       parsed - Date.parse(notice.effective) < 0 || parsed - Date.parse(notice.effective) > 90 * 86400000) return null;
   const criteria = text.slice(text.lastIndexOf("해제요건", review.index), review.index);
   const result = { date, source, nextSession: /그\s*다음\s*(?:매매거래일|거래일|날)에\s*(?:지정\s*)?해제/.test(criteria) };
+  if (notice.level === "warning") {
+    const haltSection = /매매거래\s*정지\s*요건(.*?)해제\s*요건/.exec(text)?.[1] || "";
+    if (/2\s*일\s*(?:동안|간)\s*40\s*%\s*이상\s*상승/.test(haltSection)) result.haltPriceRule = true;
+  }
   const footnote = text.slice(review.index + review[0].length, review.index + review[0].length + 160);
   const base = /5일\s*전날\s*(?:및|과|와)\s*15일\s*전날은\s*각각\s*\d{1,2}월\s*\d{1,2}일\s*(?:및|과|와)\s*(\d{1,2})월\s*(\d{1,2})일/.exec(footnote);
   const condition = /15일\s*전날\s*\(\s*T\s*-\s*15\s*\)의\s*종가보다\s*(75|100)\s*%\s*이상\s*상승/.exec(criteria);
@@ -85,7 +89,8 @@ export async function addReleaseReviews(official, stocks, today, request = fetch
   for (const stock of stocks) {
     const { active, upcoming } = officialForStock(stock, official, today, []);
     for (const row of [...active, ...upcoming]) {
-      if (!(row.level in title) || row.released || row.releaseReview || !isoDay.test(row.announced)) continue;
+      if (!(row.level in title) || row.released || !isoDay.test(row.announced)) continue;
+      if (row.releaseReview && (row.level !== "warning" || row.releaseReview.haltPriceRule === true)) continue;
       eligible.set(row, stock);
     }
   }
@@ -102,6 +107,7 @@ export function releaseReviewFor(row, sessions, today, history = [], cutoff = nu
   const firstPossible = review.nextSession === true && review.date >= today && sessions.includes(review.date)
     ? sessions.find(day => day > review.date) ?? null : null;
   const context = { date: review.date, source: review.source, firstPossible };
+  if (review.haltPriceRule === true) context.haltPriceRule = true;
   const baseDate = review.thresholdBaseDate;
   const baseClose = firstPossible && cutoff && isoDay.test(baseDate || "") && baseDate <= cutoff && baseDate < review.date
     ? history.find(point => point.date === baseDate)?.close : null;

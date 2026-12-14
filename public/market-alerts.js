@@ -37,16 +37,36 @@ function percentCell(value, kind) {
   return `<td class="alerts-num ${kind}-${tone}">${Number.isFinite(value) ? fmtPct(value) : "—"}</td>`;
 }
 
-function overviewRow({ stock, first, upcoming, schedule, proximity, officialClose }) {
+function escalationLine(escalation, escalationStage) {
+  if (!escalation) return "";
+  if (escalation.awaitingWindow) return '<small class="alerts-meta alerts-halt">위험 예고 판단 대기</small>';
+  const stage = escalationStage === "danger" ? "위험" : "경고";
+  const label = Number.isFinite(escalation.price) ? `${stage} 지정 가격 하한` : `${stage} 지정예고 공시`;
+  const link = escalation.source
+    ? `<a class="alerts-source-link" href="${esc(escalation.source)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+    : `${stage} 예고 참고가`;
+  const price = Number.isFinite(escalation.price) ? ` <strong>${won(escalation.price)} 이상</strong>` : "";
+  const judgment = escalation.date ? `${time(escalation.date)} ` : "";
+  return `<small class="alerts-meta alerts-halt">${judgment}${link}${price}${escalation.source && price ? " (추가 요건)" : ""}</small>`;
+}
+
+function overviewRow({ stock, first, upcoming, schedule, proximity, officialClose, haltCheck, escalation, escalationStage }) {
   const { close, date: closeDate, dayChange } = officialClose || {};
   const review = schedule?.fields.find(field => field.label === "최초 해제 판단일");
   const release = schedule?.fields.find(field => ["확정 해제일", "해제 가능일", "해제일"].includes(field.label));
-  const candidate = !first && proximity?.rule;
+  const candidate = !first && proximity?.state === "hit" && proximity.rule;
   const limit = review && release?.label === "해제 가능일" ? first.releaseReview?.threshold15 : null;
   const threshold = limit?.price ?? candidate?.cutoffPrice;
   const gap = threshold > 0 && close > 0 ? (threshold / close - 1) * 100 : null;
   const current = first ? status(levels[first.level], first.level)
-    : upcoming ? status(`${levels[upcoming.level].slice(2)} 예정`, "planned") : status(priceLabels.hit, "hit");
+    : escalation?.source ? status("경고 지정예고", "planned")
+      : upcoming ? status(`${levels[upcoming.level].slice(2)} 예정`, "planned") : status(priceLabels.hit, "hit");
+  const haltLabel = haltCheck && (haltCheck.source
+    ? `<a class="alerts-source-link" href="${esc(haltCheck.source)}" target="_blank" rel="noopener noreferrer">거래정지 예고</a>`
+    : "거래정지 가능");
+  const haltPrice = Number.isFinite(haltCheck?.price) ? `${time(haltCheck.date)} 종가 <strong>${won(haltCheck.price)} 이상</strong><br>` : "";
+  const halt = haltCheck ? `<small class="alerts-meta alerts-halt">${haltPrice}${time(haltCheck.possibleHaltDate)} ${haltLabel}</small>` : "";
+  const next = escalationLine(escalation, escalationStage);
   const reviewDate = schedule?.source && review?.date
     ? `<a class="alerts-source-link" href="${esc(schedule.source)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(stock.name)} KRX 지정 공시, ${esc(review.date)}">${time(review.date)}</a>`
     : time(review?.date);
@@ -60,7 +80,7 @@ function overviewRow({ stock, first, upcoming, schedule, proximity, officialClos
     ${stockCell(stock)}
     <td class="alerts-num" title="${esc(closeDate || "")}">${won(close)}</td>
     ${percentCell(dayChange, "change")}
-    <td title="${esc(reason)}">${current}</td>
+    <td title="${esc(reason)}">${current}${halt}${next}</td>
     <td>${reviewDate}</td>
     <td>${releaseDate}</td>
     <td class="alerts-num" title="${esc(priceTitle)}">${Number.isFinite(threshold) ? threshold.toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}${candidate ? ' <small class="alerts-basis">예고</small>' : ""}</td>
@@ -68,14 +88,15 @@ function overviewRow({ stock, first, upcoming, schedule, proximity, officialClos
   </tr>`;
 }
 
-function riskRow({ stock, upcoming, proximity }) {
+function riskRow({ stock, upcoming, proximity, escalation, escalationStage }) {
   const { state, rule, basis, intraday, waiting, quote, remaining, complete } = proximity;
   const priceBasis = basis ? `${basis} ${intraday ? "장중" : "종가"}` : "";
   const distance = state === "hit" ? "도달" : Number.isFinite(remaining) ? `+${remaining.toFixed(2)}%` : "—";
   return `<tr data-stock="${esc(stock.id)}" data-price-state="${state}">
     ${stockCell(stock)}
-    <td>${upcoming ? status(`${levels[upcoming.level]} 예정`, "planned") + scheduledNotice(upcoming) : status(priceLabels[state], state)}
-      ${upcoming && rule ? meta(priceLabels[state]) : ""}${rule && !complete ? meta("일부 기간만 비교") : ""}</td>
+    <td>${escalation?.source ? status("경고 지정예고", "planned")
+      : upcoming ? status(`${levels[upcoming.level]} 예정`, "planned") + scheduledNotice(upcoming) : status(priceLabels[state], state)}
+      ${escalationLine(escalation, escalationStage)}${upcoming && rule ? meta(priceLabels[state]) : ""}${rule && !complete ? meta("일부 기간만 비교") : ""}</td>
     <td class="alerts-desktop">${won(quote)}${meta(priceBasis)}${waiting ? meta("당일 가격 대기") : ""}</td>
     <td class="alerts-desktop">${won(rule?.cutoffPrice)}${meta(rule?.text)}</td>
     <td><span class="alerts-focus">${distance}</span>
@@ -93,7 +114,7 @@ const dateCol = label => `<th scope="col" class="alerts-desktop">${label}</th>`;
 const overviewColumns = "<colgroup>" + "<col>".repeat(8) + "</colgroup>";
 const overviewHeader = [
   ["종가", true], ["전일비", true], ["현재 상태"], ["최초 해제 판단일"], ["해제일"],
-  ["가격 기준", true], ["종가 대비", true],
+  ["해제/예고 기준", true], ["종가 대비", true],
 ].map(([label, numeric]) => `<th scope="col"${numeric ? ' class="alerts-num"' : ""}>${label}</th>`).join("");
 const tables = {
   overview: { row: overviewRow, header: overviewHeader },
@@ -104,7 +125,8 @@ const tables = {
 
 function render() {
   const board = marketWarningBoard(snapshot.stocks, warnings, snapshot.indices, shortHeat);
-  board.overview = [...board.active, ...board.watch.filter(entry => entry.upcoming || entry.proximity.state === "hit")];
+  board.overview = [...board.active, ...board.watch.filter(entry =>
+    entry.upcoming || entry.escalation?.source || entry.proximity.state === "hit")];
   const checkedAt = warnings?.officialCheckedAt ?? warnings?.checkedAt;
   const closeDate = [...board.active, ...board.watch].map(row => row.officialClose?.date || "").sort().at(-1);
   const scope = [`국내 보안주 ${board.total}종목`, closeDate ? `${closeDate} KRX 종가, 다음 금융` : null,
@@ -128,7 +150,7 @@ function render() {
   const label = { overview: "주요 경보 종목과 해제 일정", active: "현재 지정 종목과 해제 일정", watch: "미지정 종목의 급등 가격 기준", waiting: "공시 확인 중인 종목" }[view];
   const markup = rows.length ? `<table class="alerts-table${concise ? " alerts-table-overview" : ""}" aria-label="${label}">${concise ? overviewColumns : ""}
     <thead><tr><th scope="col">종목</th>${header}</tr></thead><tbody>${rows.map(row).join("")}</tbody></table>
-    ${concise ? '<p class="alerts-price-note">가격 기준은 공시에 명시된 15거래일 해제 조건값입니다. 해제에는 다른 조건도 적용됩니다. 예고 기준가는 별도로 표시합니다.</p>' : ""}` :
+    ${concise ? '<p class="alerts-price-note">경고와 위험 가격은 해당일 종가 기준입니다. 가격 하한에는 지수 상승률, 시가총액 순위 등 공시의 추가 요건도 적용됩니다. 예고 참고가는 급등 기준으로 계산합니다.</p>' : ""}` :
     `<p class="alerts-empty">${query ? "검색 결과가 없습니다." : emptyCopy[view]}</p>`;
   if (markup === lastMarkup) return;
   const focused = document.activeElement?.dataset.alertsStock;
