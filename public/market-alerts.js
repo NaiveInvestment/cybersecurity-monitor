@@ -1,4 +1,4 @@
-import { esc, fmtKst, fmtPct, fmtPrice, loadJson, initTheme } from "./common.js";
+import { esc, signClass, fmtKst, fmtPct, fmtPrice, loadJson, initTheme } from "./common.js";
 import { bindMarketWarnings, showMarketWarnings, updateMarketWarningPrices, validOfficial } from "./lib/market-warnings.js";
 import { marketWarningBoard, priceDistance } from "./lib/warning-board.js";
 import { startQuoteFeed } from "./lib/quote-feed.js";
@@ -7,9 +7,10 @@ import { relayUrl } from "./lib/relay.js";
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
 const priceLabels = { hit: "주의 후보 도달", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
+const decisionGuide = "판단일 종가 기준입니다. 기준가 옆 %는 현재가(장외에는 최근 종가) 대비입니다.";
 const viewCopy = {
-  overview: "판단은 해당일 종가 기준입니다. 괄호 속 %는 현재가에서 각 기준 종가까지의 변동률입니다.",
-  active: "판단은 해당일 종가 기준입니다. 괄호 속 %는 현재가에서 각 기준 종가까지의 변동률입니다.",
+  overview: decisionGuide,
+  active: decisionGuide,
   watch: "공시된 지정 예정과 예고 가격을 충족한 종목부터 표시합니다. 근접은 예고 가격 기준까지 5% 이내입니다. 지정 여부는 추가 요건과 KRX 공시로 확인합니다.",
   waiting: "공식 지정 여부를 확인 중인 종목입니다.",
 };
@@ -27,75 +28,110 @@ function scheduledNotice(notice) {
   return notice ? meta(`${notice.effective} ${levels[notice.level]} 지정 예정`) : "";
 }
 
-function stockCell(stock) {
+function stockCell(stock, detail = "") {
   return `<th scope="row"><button type="button" class="alerts-stock" data-alerts-stock="${esc(stock.id)}"
-    aria-label="${esc(stock.name)} 시장경보 상세" title="${esc(stock.id)}">${esc(stock.name)}</button></th>`;
+    aria-label="${esc(stock.name)} 시장경보 상세" title="${esc(stock.id)}">${esc(stock.name)}</button>${detail}</th>`;
 }
 
-function percentCell(value, kind) {
-  const tone = Number.isFinite(value) && value !== 0 ? (value > 0 ? "up" : "down") : "";
-  return `<td class="alerts-num ${kind}-${tone}">${Number.isFinite(value) ? fmtPct(value) : "—"}</td>`;
+function sourceLink(source, text, description) {
+  return source ? `<a class="alerts-source-link" href="${esc(source)}" target="_blank"
+    rel="noopener noreferrer" aria-label="${esc(description)} KRX 공시">${text}</a>` : text;
 }
 
-function decisionLine({ kind, label, date, price, operator = "이상", source, note }, reference) {
-  const judgment = date ? `${time(date)} ` : "";
-  const title = source
-    ? `<a class="alerts-source-link" href="${esc(source)}" target="_blank" rel="noopener noreferrer">${label}</a>`
-    : label;
+function decisionCell(kind, title, decision, detail, reference, fallback = "기준가 산정 대기") {
+  const price = decision?.price;
   const distance = priceDistance(price, reference);
+  const operator = kind === "release" ? "이하" : "이상";
   const value = Number.isFinite(price)
-    ? ` <strong>${won(price)} ${operator}</strong>${distance === null ? "" : ` <span class="alerts-distance">(${fmtPct(distance)})</span>`}`
-    : "";
-  return `<small class="alerts-meta alerts-decision" data-decision="${kind}">${judgment}${title}${value}${note ? ` <span class="alerts-decision-note">${note}</span>` : ""}</small>`;
+    ? `<strong>${won(price)} <span>${operator}</span></strong>${distance == null ? "" :
+      `<span class="alerts-distance ${signClass(distance)}">${fmtPct(distance)}</span>`}`
+    : `<span class="alerts-pending">${fallback}</span>`;
+  return `<td class="alerts-target${decision ? "" : " is-empty"}"${decision ? ` data-decision="${kind}"` : ""}>
+    <span class="alerts-target-label">${title}</span>
+    <div class="alerts-value">${decision ? value : "—"}</div>
+    ${detail ? `<div class="alerts-detail">${detail}</div>` : ""}
+  </td>`;
 }
 
-function escalationLine(escalation, escalationStage, reference) {
-  if (!escalation) return "";
-  if (escalation.awaitingWindow) return decisionLine({ kind: "danger", label: "위험 예고 판단 대기" }, reference);
-  const stage = escalationStage === "danger" ? "위험" : "경고";
-  const priced = Number.isFinite(escalation.price);
-  const label = escalation.source ? (priced ? `${stage} 지정 하한` : `${stage} 지정예고 공시`) : `${stage} 예고 참고가`;
-  return decisionLine({ ...escalation, kind: escalationStage, label,
-    note: escalation.source && priced ? "추가 요건" : !escalation.source ? "일반 급등" : "" }, reference);
-}
-
-function overviewRow({ stock, first, upcoming, schedule, proximity, officialClose, comparison, releaseCheck, haltCheck,
-  escalation, escalationStage }) {
-  const { price, live, date: priceDate } = comparison;
-  const dayChange = officialClose?.dayChange;
-  const priceLabel = live ? "장중 현재가" : priceDate ? `${priceDate.slice(5).replace("-", "/")} 종가` : "";
+function releaseCell({ stock, first, schedule, releaseCheck: check, comparison }) {
   const review = schedule?.fields.find(field => field.label === "최초 해제 판단일");
   const release = schedule?.fields.find(field => ["확정 해제일", "해제 가능일", "해제일"].includes(field.label));
-  const candidate = !first && proximity?.state === "hit" && proximity.rule;
+  const date = check?.date || review?.date;
+  const judgment = date ? sourceLink(check?.source || schedule?.source, `${time(date)} 판단`, `${stock.name} 해제 판단 ${date}`) : "";
+  const effective = check?.followingDate || release?.date;
+  const result = check?.closeMet ? "가격 충족, 공시 대기" : "해제 가능";
+  const scheduleText = [judgment, effective && `${time(effective)} ${result}`].filter(Boolean).join(" → ");
+  if (first?.level === "attention") {
+    const prior = release?.date ? `${time(release.date)} ${esc(release.text)} 해제` : "";
+    return decisionCell("release", "경보 해제", {}, prior, comparison.price, "주의 지정 1거래일");
+  }
+  if (release?.label === "확정 해제일") {
+    return decisionCell("release", "경보 해제", release, "", comparison.price, `${time(effective)} 해제 확정`);
+  }
+  return decisionCell("release", "경보 해제", check || (first && {}), scheduleText, comparison.price,
+    check ? "기준가 산정 대기" : esc(release?.text || "공시 대기"));
+}
+
+function haltCell({ stock, haltCheck: check, comparison }) {
+  let detail = "";
+  if (check) {
+    const judgment = sourceLink(check.source, `${time(check.date)} 판단`, `${stock.name} 거래정지 예고 ${check.date}`);
+    const result = check.closeMet ? "정지 공시 대기" : check.source ? "정지 예고" : "정지 가능";
+    detail = `${judgment} → ${time(check.possibleHaltDate)} ${result}`;
+  }
+  return decisionCell("halt", "거래정지", check, detail, comparison.price);
+}
+
+function escalationInfo(escalation, stage) {
+  if (escalation.awaitingWindow) return { label: "투자위험 예고 판단 대기", detail: "" };
+  const name = levels[stage];
+  const priced = Number.isFinite(escalation.price);
+  const label = escalation.source ? (priced ? `${name} 지정 하한` : `${name} 지정예고 공시`) : `${name} 예고 참고가`;
+  const date = escalation.date ? `${time(escalation.date)} ` : "";
+  const link = sourceLink(escalation.source, date + label, label);
+  return { label, detail: link + (escalation.source && priced ? " (추가 요건)" : "") };
+}
+
+function escalationCell({ escalation, escalationStage, comparison, proximity, first }) {
+  if (!escalation) {
+    const rule = !first && proximity?.state === "hit" && proximity.rule;
+    return decisionCell("candidate", "상위 경보", rule && { price: rule.cutoffPrice },
+      rule ? "주의 후보" : "", comparison.price);
+  }
+  const { label, detail } = escalationInfo(escalation, escalationStage);
+  return decisionCell(escalationStage, "상위 경보", escalation, detail, comparison.price,
+    escalation.awaitingWindow ? label : "기준가 확인 중");
+}
+
+function comparisonCell({ stock, comparison, officialClose }) {
+  const { price, live, date } = comparison;
+  const change = live ? stock.q.chg : officialClose?.dayChange;
+  const basis = live ? `장중 ${fmtKst(stock.q.at, false)}` : date ? `${time(date)} 종가` : "시세 대기";
+  const rate = Number.isFinite(change) ? `<span class="${signClass(change)}" title="전일 대비">${fmtPct(change)}</span>` : "";
+  return `<td class="alerts-reference"><strong>${won(price)}</strong>
+    <div class="alerts-detail">${basis} ${rate}</div></td>`;
+}
+
+function overviewRow(row) {
+  const { stock, first, upcoming, escalation, proximity } = row;
   const current = first ? status(levels[first.level], first.level)
     : escalation?.source ? status("경고 지정예고", "planned")
       : upcoming ? status(`${levels[upcoming.level].slice(2)} 예정`, "planned") : status(priceLabels.hit, "hit");
-  const releaseLine = releaseCheck ? decisionLine({ ...releaseCheck, kind: "release", operator: "이하",
-    label: Number.isFinite(releaseCheck.price) ? "해제 기준" : "해제 기준 대기",
-    note: releaseCheck.closeMet ? "가격 충족, 공시 대기" : "" }, price) : "";
-  const halt = haltCheck ? decisionLine({ ...haltCheck, kind: "halt", label: "정지 기준",
-    note: haltCheck.closeMet ? `${time(haltCheck.possibleHaltDate)} 정지 공시 대기`
-      : `${time(haltCheck.possibleHaltDate)} 정지 ${haltCheck.source ? "예고" : "가능"}` }, price) : "";
-  const next = escalationLine(escalation, escalationStage, price);
-  const candidateLine = candidate && !next ? decisionLine({ kind: "candidate", label: "주의 후보",
-    price: candidate.cutoffPrice }, price) : "";
-  const reviewDate = schedule?.source && review?.date
-    ? `<a class="alerts-source-link" href="${esc(schedule.source)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(stock.name)} KRX 지정 공시, ${esc(review.date)}">${time(review.date)}</a>`
-    : time(review?.date);
-  const releaseDate = releaseCheck ? `${time(releaseCheck.followingDate)}<sup>*</sup>`
-    : release?.date ? `${time(release.date)}${release.label === "해제 가능일" ? "<sup>*</sup>" : ""}`
-    : release?.text ? esc(release.text) : first?.level === "attention" ? "1거래일" : "—";
   const reason = first?.reason || (upcoming ? `${upcoming.effective} ${levels[upcoming.level]} 지정 예정`
-    : candidate ? `KRX 지정 공시 없음. ${proximity.intraday ? "장중 " : ""}투자경고 예고 가격 조건 충족.` : "");
+    : `KRX 지정 공시 없음. ${proximity?.intraday ? "장중 " : ""}투자경고 예고 가격 조건 충족.`);
   return `<tr data-stock="${esc(stock.id)}">
-    ${stockCell(stock)}
-    <td class="alerts-num">${won(price)}${meta(priceLabel)}</td>
-    ${percentCell(dayChange, "change")}
-    <td title="${esc(reason)}">${current}</td>
-    <td class="alerts-decisions">${releaseLine + halt + next + candidateLine || "—"}</td>
-    <td>${reviewDate}</td>
-    <td>${releaseDate}</td>
+    ${stockCell(stock, `<div class="alerts-state" title="${esc(reason)}">${current}</div>`)}
+    ${comparisonCell(row)}${releaseCell(row)}${haltCell(row)}${escalationCell(row)}
   </tr>`;
+}
+
+function watchEscalation(escalation, stage, reference) {
+  if (!escalation) return "";
+  const { label, detail } = escalationInfo(escalation, stage);
+  const distance = priceDistance(escalation.price, reference);
+  const price = Number.isFinite(escalation.price) ? `<strong>${won(escalation.price)} 이상</strong>` : "";
+  const rate = distance == null ? "" : `<span class="${signClass(distance)}">${fmtPct(distance)}</span>`;
+  return `<small class="alerts-meta" data-decision="${stage}">${detail || label} ${price} ${rate}</small>`;
 }
 
 function riskRow({ stock, upcoming, proximity, comparison, escalation, escalationStage }) {
@@ -106,7 +142,7 @@ function riskRow({ stock, upcoming, proximity, comparison, escalation, escalatio
     ${stockCell(stock)}
     <td>${escalation?.source ? status("경고 지정예고", "planned")
       : upcoming ? status(`${levels[upcoming.level]} 예정`, "planned") + scheduledNotice(upcoming) : status(priceLabels[state], state)}
-      ${escalationLine(escalation, escalationStage, comparison.price)}${escalation?.price ? meta(`${won(comparison.price)} 대비`) : ""}
+      ${watchEscalation(escalation, escalationStage, comparison.price)}${escalation?.price ? meta(`${won(comparison.price)} 대비`) : ""}
       ${upcoming && rule ? meta(priceLabels[state]) : ""}${rule && !complete ? meta("일부 기간만 비교") : ""}</td>
     <td class="alerts-desktop">${won(quote)}${meta(priceBasis)}${waiting ? meta("당일 가격 대기") : ""}</td>
     <td class="alerts-desktop">${won(rule?.cutoffPrice)}${meta(rule?.text)}</td>
@@ -122,10 +158,8 @@ function waitingRow({ stock, upcoming, recheck }) {
 }
 
 const dateCol = label => `<th scope="col" class="alerts-desktop">${label}</th>`;
-const overviewColumns = "<colgroup>" + "<col>".repeat(7) + "</colgroup>";
-const overviewHeader = [
-  ["현재가 / 종가", true], ["종가 전일비", true], ["현재 상태"], ["판단 기준 종가"], ["최초 해제 판단일"], ["해제 가능일"],
-].map(([label, numeric]) => `<th scope="col"${numeric ? ' class="alerts-num"' : ""}>${label}</th>`).join("");
+const overviewHeader = ["현재가 / 종가", "경보 해제", "거래정지", "상위 경보"]
+  .map(label => `<th scope="col">${label}</th>`).join("");
 const tables = {
   overview: { row: overviewRow, header: overviewHeader },
   active: { row: overviewRow, header: overviewHeader },
@@ -158,9 +192,9 @@ function render() {
   const { row, header } = tables[view];
   const concise = row === overviewRow;
   const label = { overview: "주요 경보 종목과 해제 일정", active: "현재 지정 종목과 해제 일정", watch: "미지정 종목의 급등 가격 기준", waiting: "공시 확인 중인 종목" }[view];
-  const markup = rows.length ? `<table class="alerts-table${concise ? " alerts-table-overview" : ""}" aria-label="${label}">${concise ? overviewColumns : ""}
+  const markup = rows.length ? `<table class="alerts-table${concise ? " alerts-table-overview" : ""}" aria-label="${label}">
     <thead><tr><th scope="col">종목</th>${header}</tr></thead><tbody>${rows.map(row).join("")}</tbody></table>
-    ${concise ? '<p class="alerts-price-note">장중에는 KRX 현재가, 그 외에는 최근 KRX 종가를 비교에 사용합니다. 거래정지는 투자경고가 유지될 때 적용됩니다. 지정 하한에는 공시의 추가 요건이 적용됩니다. 별표는 조건부 해제일입니다.</p>' : ""}` :
+    ${concise ? '<p class="alerts-price-note">장중 시세가 지연되면 최근 KRX 종가를 표시합니다. 가격 아래 %는 전일 대비입니다. 거래정지는 투자경고 유지 시 적용됩니다. 예고 참고가는 일반 급등 기준의 추정치입니다. 실제 지정은 추가 요건과 KRX 공시를 확인하세요.</p>' : ""}` :
     `<p class="alerts-empty">${query ? "검색 결과가 없습니다." : emptyCopy[view]}</p>`;
   if (markup === lastMarkup) return;
   const focused = document.activeElement?.dataset.alertsStock;
@@ -188,9 +222,9 @@ function updateQuotes(payload) {
   snapshot.stocks.forEach(stock => {
     const packed = payload?.q?.[stock.id];
     if (!packed) return;
-    const [p, , , , , at, st, source] = packed;
+    const [p, chg, , , , at, st, source] = packed;
     if (Date.parse(at) >= (Date.parse(stock.q?.at) || 0)) {
-      stock.q = { p, at, st, src: payload.quoteSources?.[stock.id] || source || "naver" };
+      stock.q = { p, chg, at, st, src: payload.quoteSources?.[stock.id] || source || "naver" };
     }
   });
   for (const [market, index] of Object.entries(payload?.idx || {})) {
