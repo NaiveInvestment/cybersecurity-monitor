@@ -85,7 +85,8 @@
 @media (min-width: 901px) and (max-width: 1170px) {
   .alerts-table-overview :is(th, td) { padding-inline: 6px; font-size: 13px; }
   .alerts-table-overview tbody th { padding-inline: 2px 4px; }
-  .alerts-table-overview thead th:nth-child(2) span { margin-left: 3px; }
+  .alerts-table-overview thead th:nth-child(2) span { margin-left: 2px; }
+  .alerts-table-overview thead th:nth-child(2) { padding-inline: 2px 5px; letter-spacing: -.03em; }
   .alerts-table-overview thead th { font-size: 13px; padding-inline: 6px; }
   .alerts-table-overview thead th:first-child { width: 18.5%; }
   .alerts-table-overview thead th:nth-child(2) { width: 14%; }
