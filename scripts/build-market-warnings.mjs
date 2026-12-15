@@ -53,7 +53,7 @@ const [indices, histories, regularCloses, marketQuotes, statusChecks, notices] =
 const byMarket = Object.fromEntries(indices);
 const { official, errors, officialCheckedAt, fallbackLevels } = notices;
 if (fallbackLevels.length < 3) await addReleaseReviews(official, stocks, today);
-const transitions = await marketTransitionNotices(official, stocks, today);
+const transitions = await marketTransitionNotices(official, stocks, today, fetch, notices.transitionBackup);
 
 // The overnight build also prepares the next KRX session before its first quote.
 const calendarScript = [

@@ -77,7 +77,41 @@ async function readDisclosure(request, id, code) {
   return { html: await readKind(request, source), source };
 }
 
-export async function marketTransitionNotices(official, stocks, today, request = fetch) {
+// Only a same-day backup accepted by resolveMarketWarningNotices is eligible.
+// Match the designation again because direct and fallback lists can be mixed.
+function savedTransition(backup, stock, today, notice) {
+  const saved = backup?.transitions?.[stock.id];
+  if (!saved || backup.date !== today || !backup.official) return null;
+  const status = officialForStock(stock, backup.official, today, []);
+  const prior = status.active.find(row => row.level === "warning") || status.warningPreviewCandidate;
+  if (!prior || ["level", "effective", "announced", "released", "reason"].some(k => prior[k] !== notice[k])) return null;
+  const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const validPreview = (item, type) => item && sourcePattern.test(item.source) &&
+    day(item.effective) && day(item.until) && item.effective <= item.until &&
+    Array.isArray(item.rules) && item.rules.every(rule => {
+      if (!rule) return false;
+      const { days, percent, multiple } = rule;
+      if (multiple == null) return (days === 5 && percent === 45) || (days === 15 && percent === 75);
+      return (days === 3 && percent === (type === "danger" ? 45 : 100) && multiple === 5) ||
+        (days === 5 && percent === 60 && multiple === 5) || (days === 15 && percent === 100 && multiple === 3);
+    });
+  if (notice.level === "attention") {
+    return validPreview(saved.warningPreview, "warning") ? { warningPreview: saved.warningPreview } : null;
+  }
+  if (typeof saved.haltChecked !== "boolean" || typeof saved.halted !== "boolean") return null;
+  const result = { haltChecked: saved.haltChecked, halted: saved.halted };
+  const halt = saved.haltPreview;
+  if (!saved.halted && halt) {
+    if (!sourcePattern.test(halt.source) || !day(halt.baseDate) || !day(halt.date) || !day(halt.possibleHaltDate) ||
+        !(halt.baseDate < halt.date && halt.date < halt.possibleHaltDate)) return null;
+    const { date, baseDate, possibleHaltDate, source } = halt;
+    result.haltPreview = { date, baseDate, possibleHaltDate, source };
+  }
+  if (validPreview(saved.dangerPreview, "danger")) result.dangerPreview = saved.dangerPreview;
+  return result;
+}
+
+export async function marketTransitionNotices(official, stocks, today, request = fetch, backup = null) {
   const start = addDays(today, -24);
   const relevant = stocks.flatMap(stock => {
     const status = officialForStock(stock, official, today, []);
@@ -119,5 +153,10 @@ export async function marketTransitionNotices(official, stocks, today, request =
     }
     return [stock.id, result];
   });
-  return Object.fromEntries(results.flatMap(row => row.value ? [row.value] : []));
+  return Object.fromEntries(results.flatMap((row, i) => {
+    if (row.value) return [row.value];
+    const { stock, warning, preview } = relevant[i];
+    const restored = savedTransition(backup, stock, today, warning || preview);
+    return restored ? [[stock.id, restored]] : [];
+  }));
 }

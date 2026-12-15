@@ -7,7 +7,7 @@ import { relayUrl } from "./lib/relay.js";
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
 const priceLabels = { hit: "주의 후보 도달", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
-const decisionGuide = "판단일 → 적용 가능일 순입니다. 판단은 종가 기준이며, 기준가 옆 %는 표시 가격 대비입니다.";
+const decisionGuide = "날짜는 종가 판단일입니다. 기준가 옆 %는 표시 가격 대비입니다.";
 const viewCopy = {
   overview: decisionGuide,
   active: decisionGuide,
@@ -31,8 +31,8 @@ function scheduledNotice(notice) {
 
 function stockCell(stock, detail = "") {
   const toggle = detail ? `<button type="button" class="alerts-fold" data-toggle-row="${esc(stock.id)}"
-    aria-label="${esc(stock.name)} 판단 조건과 공시" aria-expanded="${expanded.has(stock.id)}"
-    title="판단 조건과 공시 보기"><span aria-hidden="true"></span></button>` : "";
+    aria-label="${esc(stock.name)} 적용일과 공시" aria-expanded="${expanded.has(stock.id)}"
+    title="적용일과 공시 보기"><span aria-hidden="true"></span></button>` : "";
   return `<th scope="row"><div class="alerts-name">${toggle}<button type="button" class="alerts-stock" data-alerts-stock="${esc(stock.id)}"
     aria-label="${esc(stock.name)} 시장경보 상세" title="${esc(stock.id)}">${esc(stock.name)}</button>${detail}</div></th>`;
 }
@@ -52,12 +52,12 @@ function shortNote(kind, decision) {
   return kind === "candidate" ? "주의 후보" : "";
 }
 
-function decisionDates(kind, decision) {
-  if (!decision?.date) return "";
-  const next = kind === "release" ? decision.followingDate : kind === "halt" ? decision.possibleHaltDate : null;
-  const meaning = next ? `판단일 → ${kind === "release" ? "해제" : "정지"} 가능일` : "판단일";
-  return `<span class="alerts-dates" title="${meaning}">${time(decision.date)}${next
-    ? `<span class="alerts-arrow">→</span>${time(next)}` : ""}</span>`;
+function decisionDate(decision) {
+  return decision?.date ? `<span class="alerts-dates" title="종가 판단일">${time(decision.date)}</span>` : "";
+}
+
+function disclosure(source, description) {
+  return source ? sourceLink(source, "공시 원문 ↗", description) : "";
 }
 
 function decisionCell(kind, title, decision, detail, reference, fallback = "기준가 산정 대기") {
@@ -65,7 +65,7 @@ function decisionCell(kind, title, decision, detail, reference, fallback = "기�
   const distance = priceDistance(price, reference);
   const operator = kind === "release" ? "이하" : "이상";
   const note = Number.isFinite(price) ? shortNote(kind, decision) : "";
-  const dates = decisionDates(kind, decision);
+  const dates = decisionDate(decision);
   const compact = decision?.awaitingWindow ? "위험 예고 대기" : fallback;
   const value = Number.isFinite(price)
     ? `<strong>${won(price)} <span>${operator}</span></strong>${distance == null ? "" :
@@ -82,10 +82,10 @@ function releaseCell({ stock, first, schedule, releaseCheck: check, comparison }
   const review = schedule?.fields.find(field => field.label === "최초 해제 판단일");
   const release = schedule?.fields.find(field => ["확정 해제일", "해제 가능일", "해제일"].includes(field.label));
   const date = check?.date || review?.date;
-  const judgment = date ? sourceLink(check?.source || schedule?.source, `${time(date)} 판단`, `${stock.name} 해제 판단 ${date}`) : "";
+  const filing = disclosure(check?.source || schedule?.source, `${stock.name} 경보 해제 조건`);
   const effective = check?.followingDate || release?.date;
   const result = check?.closeMet ? "가격 충족, 공시 대기" : "해제 가능";
-  const scheduleText = [judgment, effective && `${time(effective)} ${result}`].filter(Boolean).join(" → ");
+  const scheduleText = [effective && `${time(effective)} ${result}`, filing].filter(Boolean).join(" ");
   if (first?.level === "attention") {
     const prior = release?.date ? `${time(release.date)} ${esc(release.text)} 해제` : "";
     return decisionCell("release", "경보 해제", {}, prior, comparison.price, "주의 지정 1거래일");
@@ -101,9 +101,9 @@ function releaseCell({ stock, first, schedule, releaseCheck: check, comparison }
 function haltCell({ stock, haltCheck: check, comparison }) {
   let detail = "";
   if (check) {
-    const judgment = sourceLink(check.source, `${time(check.date)} 판단`, `${stock.name} 거래정지 예고 ${check.date}`);
+    const filing = disclosure(check.source, `${stock.name} 거래정지 예고`);
     const result = check.closeMet ? "정지 공시 대기" : check.source ? "정지 예고" : "정지 가능";
-    detail = `${judgment} → ${time(check.possibleHaltDate)} ${result}`;
+    detail = [check.possibleHaltDate && `${time(check.possibleHaltDate)} ${result}`, filing].filter(Boolean).join(" ");
   }
   return decisionCell("halt", "거래정지", check, detail, comparison.price, check?.source ? "예고 공시" : "산정 대기");
 }
@@ -122,9 +122,12 @@ function escalationCell({ escalation, escalationStage, comparison, proximity, fi
   if (!escalation) {
     const rule = !first && proximity?.state === "hit" && proximity.rule;
     return decisionCell("candidate", "상위 경보", rule && { price: rule.cutoffPrice },
-      rule ? "주의 후보" : "", comparison.price);
+      "", comparison.price);
   }
-  const { label, detail } = escalationInfo(escalation, escalationStage);
+  const { label } = escalationInfo(escalation, escalationStage);
+  const basis = escalation.days && escalation.percent
+    ? `${esc(escalation.days)}거래일 +${esc(escalation.percent)}%` : "";
+  const detail = [basis, disclosure(escalation.source, `${label} 조건`)].filter(Boolean).join(" ");
   return decisionCell(escalationStage, "상위 경보", escalation, detail, comparison.price,
     escalation.awaitingWindow ? label : "기준가 확인 중");
 }

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pushOrphan } from "../src/git-orphan.mjs";
+import { marketTransitionNotices } from "../src/warning-transitions.mjs";
 import { addReleaseReviews } from "../src/kind-release-notices.mjs";
 import { fetchKrxDailyCloses } from "../src/krx-daily-closes.mjs";
 import { KIND_WARNINGS, marketDay } from "../src/market-warnings.mjs";
@@ -15,7 +16,8 @@ const date = marketDay(now);
 const { official, errors } = await collectMarketWarningNotices(date);
 if (Object.keys(errors).length) throw new Error(`Incomplete KIND response: ${JSON.stringify(errors)}`);
 const stocks = loadTrackedUniverse().stocks.filter(stock => stock.kind === "KR");
-const [reviews, prices] = await Promise.all([
+const [reviews, prices, transitions] = await Promise.all([
+  marketTransitionNotices(official, stocks, date),
   addReleaseReviews(official, stocks, date),
   mapLimit(stocks, 6, stock => fetchKrxDailyCloses(stock.code)),
 ]);
@@ -40,7 +42,7 @@ const path = join(staging, noticeFile);
 try {
   writeFileSync(path, JSON.stringify({
     date, checkedAt: new Date(now).toISOString(), source: KIND_WARNINGS,
-    window: noticeWindow(date), official, regularCloses,
+    window: noticeWindow(date), official, regularCloses, transitions,
   }));
   const commit = pushOrphan(noticeBranch, [{ path, name: noticeFile }], "Refresh public KRX market-warning notices");
   console.log(`Published three KIND lists: ${date}, ${commit.slice(0, 8)}, ${reviews} release reviews`);

@@ -43,6 +43,7 @@ export async function resolveMarketWarningNotices(date, now, request = fetch, ch
   const missing = warningLevels.filter(level => errors[level]);
   const direct = { official, errors, officialCheckedAt: new Date(now).toISOString(), fallbackLevels: [] };
   const localBackup = validBackup(checkedOutBackup, date, now) ? checkedOutBackup : null;
+  if (localBackup?.transitions) direct.transitionBackup = localBackup;
   if (localBackup?.regularCloses) direct.regularCloses = localBackup.regularCloses;
   if (!missing.length) return direct;
 
@@ -55,5 +56,6 @@ export async function resolveMarketWarningNotices(date, now, request = fetch, ch
     delete errors[level];
   }
   return { official, errors, officialCheckedAt: backup.checkedAt, fallbackLevels: missing,
+    ...(backup.transitions ? { transitionBackup: backup } : {}),
     ...(backup.regularCloses ? { regularCloses: backup.regularCloses } : {}) };
 }

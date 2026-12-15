@@ -60,7 +60,6 @@
 .is-close .alerts-reference .alerts-hint { display: none; }
 .alerts-target .alerts-hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; }
 .alerts-dates { display: inline-flex; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.alerts-arrow { margin-inline: 3px; }
 .alerts-dates time { color: var(--brand); }
 .alerts-detail { display: none; margin: 3px 0; font-size: 12px; }
 .is-expanded .alerts-detail { display: block; }
@@ -91,7 +90,6 @@
   .alerts-table-overview thead th:first-child { width: 18.5%; }
   .alerts-table-overview thead th:nth-child(2) { width: 14%; }
   .alerts-target .alerts-hint { column-gap: 4px; }
-  .alerts-arrow { margin-inline: 1px; }
   .alerts-dates { letter-spacing: -.025em; }
   .alerts-fold { width: 16px; }
   .alerts-table-overview .alerts-name, .alerts-value { gap: 2px; }
@@ -165,7 +163,6 @@
 }
 @media (max-width: 400px) {
   .alerts-table-overview tbody tr { padding-inline: 8px; }
-  .alerts-arrow { margin-inline: 1px; }
   .alerts-target .alerts-hint { column-gap: 4px; }
   .alerts-target .alerts-value { gap: 3px; }
   .alerts-distance { min-width: 3.85em; }
@@ -229,7 +226,6 @@
 }
 @media (max-width: 400px) {
   .alerts-table-overview tbody tr { padding-inline: 8px; }
-  .alerts-arrow { margin-inline: 1px; }
   .alerts-target .alerts-hint { column-gap: 4px; }
   .alerts-target .alerts-value { gap: 3px; }
   .alerts-distance { min-width: 3.85em; }
