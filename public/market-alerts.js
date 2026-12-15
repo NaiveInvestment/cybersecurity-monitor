@@ -7,7 +7,7 @@ import { relayUrl } from "./lib/relay.js";
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
 const priceLabels = { hit: "주의 후보 도달", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
-const decisionGuide = "기준가 옆 %는 표시 가격 대비입니다. 판단은 종가 기준입니다.";
+const decisionGuide = "판단일 → 적용 가능일 순입니다. 판단은 종가 기준이며, 기준가 옆 %는 표시 가격 대비입니다.";
 const viewCopy = {
   overview: decisionGuide,
   active: decisionGuide,
@@ -31,8 +31,8 @@ function scheduledNotice(notice) {
 
 function stockCell(stock, detail = "") {
   const toggle = detail ? `<button type="button" class="alerts-fold" data-toggle-row="${esc(stock.id)}"
-    aria-label="${esc(stock.name)} 일정과 공시" aria-expanded="${expanded.has(stock.id)}"
-    title="일정과 공시 보기"><span aria-hidden="true"></span></button>` : "";
+    aria-label="${esc(stock.name)} 판단 조건과 공시" aria-expanded="${expanded.has(stock.id)}"
+    title="판단 조건과 공시 보기"><span aria-hidden="true"></span></button>` : "";
   return `<th scope="row"><div class="alerts-name">${toggle}<button type="button" class="alerts-stock" data-alerts-stock="${esc(stock.id)}"
     aria-label="${esc(stock.name)} 시장경보 상세" title="${esc(stock.id)}">${esc(stock.name)}</button>${detail}</div></th>`;
 }
@@ -52,21 +52,28 @@ function shortNote(kind, decision) {
   return kind === "candidate" ? "주의 후보" : "";
 }
 
+function decisionDates(kind, decision) {
+  if (!decision?.date) return "";
+  const next = kind === "release" ? decision.followingDate : kind === "halt" ? decision.possibleHaltDate : null;
+  const meaning = next ? `판단일 → ${kind === "release" ? "해제" : "정지"} 가능일` : "판단일";
+  return `<span class="alerts-dates" title="${meaning}">${time(decision.date)}${next
+    ? `<span class="alerts-arrow">→</span>${time(next)}` : ""}</span>`;
+}
+
 function decisionCell(kind, title, decision, detail, reference, fallback = "기준가 산정 대기") {
   const price = decision?.price;
   const distance = priceDistance(price, reference);
   const operator = kind === "release" ? "이하" : "이상";
   const note = Number.isFinite(price) ? shortNote(kind, decision) : "";
-  const compact = kind === "release" && decision?.date && !Number.isFinite(price)
-    ? `<span class="alerts-next-date">${time(decision.date)} 판단</span><span class="alerts-wait">${fallback}</span>`
-    : decision?.awaitingWindow ? "위험 예고 대기" : fallback;
+  const dates = decisionDates(kind, decision);
+  const compact = decision?.awaitingWindow ? "위험 예고 대기" : fallback;
   const value = Number.isFinite(price)
     ? `<strong>${won(price)} <span>${operator}</span></strong>${distance == null ? "" :
       `<span class="alerts-distance ${signClass(distance)}">${fmtPct(distance)}</span>`}`
     : `<span class="alerts-pending">${compact}</span>`;
   return `<td class="alerts-target${decision ? "" : " is-empty"}"${decision ? ` data-decision="${kind}"` : ""}>
     <span class="alerts-target-label">${title}</span>
-    <div class="alerts-value">${note ? `<span class="alerts-hint">${note}</span>` : ""}${decision ? value : "—"}</div>
+    <div class="alerts-value">${dates || note ? `<span class="alerts-hint">${dates}${note ? `<span>${note}</span>` : ""}</span>` : ""}${decision ? value : "—"}</div>
     ${detail ? `<div class="alerts-detail">${detail}</div>` : ""}
   </td>`;
 }
@@ -84,10 +91,11 @@ function releaseCell({ stock, first, schedule, releaseCheck: check, comparison }
     return decisionCell("release", "경보 해제", {}, prior, comparison.price, "주의 지정 1거래일");
   }
   if (release?.label === "확정 해제일") {
-    return decisionCell("release", "경보 해제", release, "", comparison.price, `${time(effective)} 해제 확정`);
+    return decisionCell("release", "경보 해제", {}, "", comparison.price, `${time(effective)} 해제 확정`);
   }
-  return decisionCell("release", "경보 해제", check || (first && {}), scheduleText, comparison.price,
-    check ? "기준가 산정 대기" : esc(release?.text || "공시 대기"));
+  const decision = check || (first && { date, followingDate: effective });
+  return decisionCell("release", "경보 해제", decision, scheduleText, comparison.price,
+    check ? "산정 대기" : esc(release?.text || "공시 대기"));
 }
 
 function haltCell({ stock, haltCheck: check, comparison }) {
@@ -97,7 +105,7 @@ function haltCell({ stock, haltCheck: check, comparison }) {
     const result = check.closeMet ? "정지 공시 대기" : check.source ? "정지 예고" : "정지 가능";
     detail = `${judgment} → ${time(check.possibleHaltDate)} ${result}`;
   }
-  return decisionCell("halt", "거래정지", check, detail, comparison.price);
+  return decisionCell("halt", "거래정지", check, detail, comparison.price, check?.source ? "예고 공시" : "산정 대기");
 }
 
 function escalationInfo(escalation, stage) {
@@ -215,7 +223,7 @@ function render() {
   const all = $("#alerts-expand");
   all.hidden = !concise || !rows.length;
   const open = rows.length > 0 && rows.every(({ stock }) => expanded.has(stock.id));
-  const toggleLabel = open ? "일정 접기" : "일정 펼치기";
+  const toggleLabel = open ? "상세 접기" : "상세 펼치기";
   if (all.textContent !== toggleLabel) all.textContent = toggleLabel;
   all.setAttribute("aria-expanded", String(open));
   const label = { overview: "주요 경보 종목과 해제 일정", active: "현재 지정 종목과 해제 일정", watch: "미지정 종목의 급등 가격 기준", waiting: "공시 확인 중인 종목" }[view];
@@ -339,7 +347,7 @@ async function main() {
   bindMarketWarnings($("#market-warning-dialog"));
   $("#alerts-search").addEventListener("input", render);
   $("#alerts-search").insertAdjacentHTML("beforebegin",
-    '<button type="button" id="alerts-expand" aria-controls="alerts-result" hidden>일정 펼치기</button>');
+    '<button type="button" id="alerts-expand" aria-controls="alerts-result" hidden>상세 펼치기</button>');
   $("#alerts-expand").addEventListener("click", event => {
     const collapse = event.currentTarget.getAttribute("aria-expanded") === "true";
     for (const item of document.querySelectorAll("#alerts-result [data-toggle-row]")) {
