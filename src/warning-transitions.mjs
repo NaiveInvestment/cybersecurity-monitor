@@ -30,6 +30,29 @@ export function parseHaltPreview(html, source) {
     ? { date, baseDate, possibleHaltDate, source } : null;
 }
 
+// The additional halt for an existing risk designation is a different notice
+// from a trading halt on the first day of a new risk designation.
+function validDangerHalt(item) {
+  if (!item || !sourcePattern.test(item.source) || !item.source.endsWith("/70835.htm")) return false;
+  const { baseDate, date, possibleHaltDate } = item;
+  return [baseDate, date, possibleHaltDate].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+    Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d) &&
+    baseDate < date && date < possibleHaltDate && baseDate >= addDays(date, -14) && possibleHaltDate <= addDays(date, 14);
+}
+
+export function parseDangerHaltPreview(html, source) {
+  const text = clean(html).replace(/\s+/g, "");
+  if (!text.includes("현재투자위험종목으로서") || !text.includes("투자위험종목지정중인경우에한함")) return null;
+  const day = /정지예고일(\d{4})년(\d{1,2})월(\d{1,2})일/.exec(text);
+  const rule = /(\d{1,2})월(\d{1,2})일종가가그직전일\((\d{1,2})월(\d{1,2})일\)종가보다상승할경우(\d{1,2})월(\d{1,2})일\(1일간\)매매거래가정지됨/.exec(text);
+  if (!day || !rule || +day[2] !== +rule[1] || +day[3] !== +rule[2]) return null;
+  const date = day[1] + "-" + pad(day[2]) + "-" + pad(day[3]);
+  const baseDate = adjacentDay(date, rule[3], rule[4], true);
+  const possibleHaltDate = adjacentDay(date, rule[5], rule[6], false);
+  const item = { date, baseDate, possibleHaltDate, source };
+  return validDangerHalt(item) ? item : null;
+}
+
 export function parseEscalationPreview(html, source, type, effective) {
   if (!sourcePattern.test(source) || !effective) return null;
   const text = clean(html);
@@ -54,7 +77,9 @@ export function parseEscalationPreview(html, source, type, effective) {
   const until = end[1] + "-" + pad(end[2]) + "-" + pad(end[3]);
   const first = /최초\s*판단일은\s*(\d{1,2})월\s*(\d{1,2})일/.exec(text);
   const firstJudgment = first ? adjacentDay(effective, first[1], first[2], false) : effective;
-  return firstJudgment && until >= firstJudgment ? { effective: firstJudgment, until, rules, source } : null;
+  const joint = type === "danger" && /투자위험종목지정및매매거래가정지될수있음/.test(text.replace(/\s+/g, ""));
+  return firstJudgment && until >= firstJudgment ?
+    { effective: firstJudgment, until, rules, source, ...(joint ? { withHalt: true } : {}) } : null;
 }
 
 async function readKind(request, url, options) {
@@ -83,7 +108,7 @@ function savedTransition(backup, stock, today, notice) {
   const saved = backup?.transitions?.[stock.id];
   if (!saved || backup.date !== today || !backup.official) return null;
   const status = officialForStock(stock, backup.official, today, []);
-  const prior = status.active.find(row => row.level === "warning") || status.warningPreviewCandidate;
+  const prior = transitionNotice(status);
   if (!prior || ["level", "effective", "announced", "released", "reason"].some(k => prior[k] !== notice[k])) return null;
   const day = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
   const validPreview = (item, type) => item && sourcePattern.test(item.source) &&
@@ -98,6 +123,12 @@ function savedTransition(backup, stock, today, notice) {
   if (notice.level === "attention") {
     return validPreview(saved.warningPreview, "warning") ? { warningPreview: saved.warningPreview } : null;
   }
+  if (notice.level === "danger") {
+    const halt = saved.dangerHaltPreview;
+    if (!validDangerHalt(halt) || halt.date < notice.effective) return null;
+    const { date, baseDate, possibleHaltDate, source } = halt;
+    return { dangerHaltPreview: { date, baseDate, possibleHaltDate, source } };
+  }
   if (typeof saved.haltChecked !== "boolean" || typeof saved.halted !== "boolean") return null;
   const result = { haltChecked: saved.haltChecked, halted: saved.halted };
   const halt = saved.haltPreview;
@@ -111,16 +142,19 @@ function savedTransition(backup, stock, today, notice) {
   return result;
 }
 
+function transitionNotice(status) {
+  return status.active.find(row => row.level === "danger" || row.level === "warning") || status.warningPreviewCandidate;
+}
+
 export async function marketTransitionNotices(official, stocks, today, request = fetch, backup = null) {
   const start = addDays(today, -24);
   const relevant = stocks.flatMap(stock => {
     const status = officialForStock(stock, official, today, []);
-    const warning = status.active.find(row => row.level === "warning");
-    const preview = status.warningPreviewCandidate;
-    return warning || preview ? [{ stock, warning, preview }] : [];
+    const notice = transitionNotice(status);
+    return notice ? [{ stock, notice }] : [];
   });
-  const results = await mapLimit(relevant, 4, async ({ stock, warning, preview }) => {
-    const fromDate = warning ? warning.effective : (preview.announced < start ? preview.announced : start);
+  const results = await mapLimit(relevant, 4, async ({ stock, notice }) => {
+    const fromDate = notice.level === "attention" ? (notice.announced < start ? notice.announced : start) : notice.effective;
     const listing = await readKind(request, search, { method: "POST", body: new URLSearchParams({
       method: "searchDisclosureByCorpSub", forward: "searchdisclosurebycorp_sub", searchCorpName: stock.name,
       searchCodeType: "char", repIsuSrtCd: "A" + stock.code, fromDate, toDate: today,
@@ -135,7 +169,10 @@ export async function marketTransitionNotices(official, stocks, today, request =
       return match ? readDisclosure(request, match.id, stock.code) : null;
     };
     const result = {};
-    if (warning) {
+    if (notice.level === "danger") {
+      const halt = await read(/^(?:\[정정\])?매매거래정지예고$/);
+      if (halt) result.dangerHaltPreview = parseDangerHaltPreview(halt.html, halt.source);
+    } else if (notice.level === "warning") {
       const halted = links.some(link => /매매거래정지/.test(link.title) && !/예고/.test(link.title));
       const halt = !halted && await read(/^(?:\[정정\])?매매거래정지예고$/);
       const danger = await read(/투자위험종목지정예고/);
@@ -148,15 +185,15 @@ export async function marketTransitionNotices(official, stocks, today, request =
           date[1] + "-" + pad(date[2]) + "-" + pad(date[3]));
       }
     } else {
-      const file = await read(/투자경고종목지정예고/, preview.announced);
-      if (file) result.warningPreview = parseEscalationPreview(file.html, file.source, "warning", preview.effective);
+      const file = await read(/투자경고종목지정예고/, notice.announced);
+      if (file) result.warningPreview = parseEscalationPreview(file.html, file.source, "warning", notice.effective);
     }
     return [stock.id, result];
   });
   return Object.fromEntries(results.flatMap((row, i) => {
     if (row.value) return [row.value];
-    const { stock, warning, preview } = relevant[i];
-    const restored = savedTransition(backup, stock, today, warning || preview);
+    const { stock, notice } = relevant[i];
+    const restored = savedTransition(backup, stock, today, notice);
     return restored ? [[stock.id, restored]] : [];
   }));
 }

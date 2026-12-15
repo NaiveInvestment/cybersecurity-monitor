@@ -51,6 +51,27 @@ export function firstWarningHaltCheck(row, notice, stock, today) {
     ...(published ? { source: published.source } : {}) };
 }
 
+export function dangerHaltCheck(row, notice, stock, today) {
+  const preview = row?.official?.transitions?.dangerHaltPreview;
+  if (!row?.official?.complete || notice?.level !== "danger" || stock.market !== "KOSDAQ" ||
+      !preview || !/^https:\/\/kind\.krx\.co\.kr\/external\/\d{4}\/\d{2}\/\d{2}\/\d{6}\/\d{14}\/70835\.htm$/.test(preview.source)) return null;
+  const { baseDate, date, possibleHaltDate, source } = preview;
+  if (!(notice.effective <= today && notice.effective <= date && baseDate < date && date < possibleHaltDate) ||
+      possibleHaltDate < today || (notice.released && notice.released <= possibleHaltDate)) return null;
+  const close = row.officialClose;
+  const result = { date, possibleHaltDate, source, additional: true };
+  if (close?.date === date) {
+    if (close.previousDate !== baseDate || !Number.isSafeInteger(close.close) ||
+        !Number.isSafeInteger(close.previousClose) || close.previousClose <= 0 || close.close <= close.previousClose) return null;
+    return { ...result, price: kosdaqPriceLevel(close.previousClose + 1), closeMet: true };
+  }
+  if (date < today) return null;
+  const session = [row.intraday, row.nextSession].find(item => item?.tradingSession &&
+    item.date === date && item.previousDate === baseDate && item.followingDate === possibleHaltDate);
+  if (!session || close?.date !== baseDate || !Number.isSafeInteger(close.close) || close.close <= 0) return result;
+  return { ...result, price: kosdaqPriceLevel(close.close + 1) };
+}
+
 export function escalationPrice(row, stock, stage, heat, today) {
   if (!row?.official?.complete || stock.market !== "KOSDAQ") return null;
   const lastClose = row.officialClose;
@@ -73,6 +94,7 @@ export function escalationPrice(row, stock, stage, heat, today) {
     { days: 5, percent: 60 },
     { days: 15, percent: 100 },
   ];
+  const joint = stage === "danger" && official?.withHalt === true ? { withHalt: true } : {};
   const prices = rules.flatMap(({ days, percent, multiple }) => {
     if (stage === "danger" && !official && !(session.warningDay >= days)) return [];
     const basis = session.checks.find(rule => rule.days === days && rule.multiple);
@@ -80,10 +102,10 @@ export function escalationPrice(row, stock, stage, heat, today) {
     const close = basis?.baseDate && anchor?.date === basis.baseDate ? anchor.close : sameClose ? basis?.prior : null;
     if (!(close > 0) || !(high > 0)) return [];
     const price = kosdaqPriceLevel(Math.max(high, Math.ceil(close * (100 + percent) / 100)));
-    return [{ date: session.date, price, days, percent, multiple, source: official?.source ?? null }];
+    return [{ date: session.date, price, days, percent, multiple, source: official?.source ?? null, ...joint }];
   });
   return prices.sort((a, b) => a.price - b.price)[0] ??
-    (official ? { date: session.date, source: official.source } : null);
+    (official ? { date: session.date, source: official.source, ...joint } : null);
 }
 
 export function priceProximity(row, stock, index, shortHeat, now) {
@@ -119,7 +141,8 @@ export function marketWarningBoard(stocks, warnings, indices, shortHeat, now = D
       const recent = official.complete ? official.recentRelease : null;
       active.push({ ...base, first, reasons: [...new Set(designations.map(item => item.reason).filter(Boolean))],
         releaseCheck: official.complete ? releasePriceCheck(first, stock) : null,
-        haltCheck: firstWarningHaltCheck(row, first, stock, today),
+        haltCheck: first.level === "danger" ? dangerHaltCheck(row, first, stock, today) :
+          firstWarningHaltCheck(row, first, stock, today),
         escalation: first.level === "warning" ? escalationPrice(row, stock, "danger", heat, today) :
           first.level === "attention" ? escalationPrice(row, stock, "warning", heat, today) : null,
         escalationStage: first.level === "warning" ? "danger" : "warning",
