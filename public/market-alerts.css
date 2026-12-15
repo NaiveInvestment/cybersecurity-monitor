@@ -132,3 +132,21 @@
   .market-alerts-page .security-alert .security-alert-close { grid-area: 1 / 2; }
   .market-alerts-page .security-alert-announcement, .market-alerts-page .security-alert-actions { grid-column: 1 / -1; }
 }
+
+/* Keep the history button next to the title, including on narrow screens. */
+.market-alerts-page:has(.security-alert-launcher:not([hidden])) {
+  display: grid; grid-template-columns: minmax(0, 1fr);
+}
+.market-alerts-page:has(.security-alert-launcher:not([hidden])) main { grid-area: 2 / 1; width: 100%; }
+.market-alerts-page .security-alert-widget:has(.security-alert-launcher:not([hidden])) {
+  grid-area: 2 / 1; align-self: start; justify-self: end; position: static; width: auto;
+  margin: 22px max(22px, (100% - 1206px) / 2) 0 0;
+}
+.market-alerts-page .security-alert-launcher { border-radius: 5px; box-shadow: none; }
+@media (max-width: 760px) {
+  .market-alerts-page .security-alert-widget:has(.security-alert-launcher:not([hidden])) { margin: 14px 10px 0 0; }
+  .market-alerts-page .security-alert-launcher { padding: 3px 7px; gap: 5px; min-height: 32px; }
+}
+@media (max-width: 359px) {
+  .alerts-intro h1 { font-size: 21px; }
+}
