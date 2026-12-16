@@ -7,7 +7,7 @@ import { relayUrl } from "./lib/relay.js";
 const $ = selector => document.querySelector(selector);
 const levels = { danger: "투자위험", warning: "투자경고", attention: "투자주의" };
 const priceLabels = { hit: "주의 후보 도달", near: "예고 가격 근접", below: "예고 가격 미달", partial: "일부 비교", unknown: "가격 자료 대기" };
-const decisionGuide = "최초 판단일은 해제일과 다릅니다. %는 표시 가격 대비 차이, 참고는 추정가입니다. 밑줄은 KRX 공시입니다.";
+const decisionGuide = "최초 판단일은 해제일과 다릅니다. %는 표시 가격 대비 차이입니다. 추정가는 지정예고가 나올 수 있는 가격입니다. 밑줄은 KRX 공시입니다.";
 const viewCopy = {
   overview: decisionGuide,
   active: decisionGuide,
@@ -41,14 +41,13 @@ function sourceLink(source, text, description) {
 
 function shortNote(kind, decision) {
   if (kind === "halt") {
-    if (decision.closeMet) return "정지 공시 대기";
-    return decision.additional ? "추가 정지 예고" : decision.source ? "정지 예고" : "정지 가능";
+    if (decision.closeMet) return "거래정지 공시 대기";
+    return decision.additional ? "추가 거래정지 예고" : decision.source ? "거래정지 예고" : "거래정지 기준";
   }
   if (decision.closeMet) return "공시 대기";
   if (kind === "danger" && decision.source && decision.withHalt) return "위험+정지 예고";
   if (kind === "danger" || kind === "warning") {
-    const stage = kind === "danger" ? "위험" : "경고";
-    return stage + (decision.source ? " 하한" : " 참고");
+    return levels[kind] + (decision.source ? " 지정 기준" : " 예고 추정가");
   }
   return kind === "candidate" ? "주의 후보" : "";
 }
@@ -61,7 +60,7 @@ function decisionCell(kind, title, decision, reference, fallback, { shared, next
   const label = note ? sourceLink(source, esc(note), explanation) : "";
   const date = decision?.date;
   const dates = date ? `<span class="alerts-dates${shared === date ? " is-shared" : ""}">${time(date)}${next ? " <span>재판단</span>" : ""}</span>` : "";
-  const compact = decision?.awaitingWindow ? "위험 예고 대기" : fallback;
+  const compact = decision?.awaitingWindow ? "투자위험 예고 판단 대기" : fallback;
   const value = Number.isFinite(price)
     ? `<strong>${won(price)} <span>${operator}</span></strong>${distance == null ? "" :
       `<span class="alerts-distance ${signClass(distance)}">${fmtPct(distance)}</span>`}`
@@ -97,9 +96,9 @@ function upperCell(row, shared) {
   const { stock, haltCheck: check, comparison, first } = row;
   const actions = [];
   if (check) {
-    const explanation = `${stock.name} ${check.possibleHaltDate} 정지 가능`;
+    const explanation = `${stock.name} ${check.possibleHaltDate} 거래정지 조건`;
     actions.push(decisionCell("halt", "상위 경보", check, comparison.price,
-      check.additional ? "추가 정지 예고" : "정지 예고", { shared, source: check.source, explanation }));
+      check.additional ? "추가 거래정지 예고" : "거래정지 예고", { shared, source: check.source, explanation }));
   }
   if (row.escalation || (!first && row.proximity?.state === "hit")) actions.push(escalationCell(row, shared));
   if (!actions.length) {
@@ -114,7 +113,7 @@ function escalationInfo(escalation, stage) {
   const name = levels[stage];
   const priced = Number.isFinite(escalation.price);
   const label = escalation.withHalt && escalation.source ? "투자위험 지정 및 정지 예고" :
-    escalation.source ? (priced ? `${name} 지정 하한` : `${name} 지정예고 공시`) : `${name} 예고 참고가`;
+    escalation.source ? (priced ? `${name} 지정 기준` : `${name} 지정예고 공시`) : `${name} 예고 추정가`;
   const date = escalation.date ? `${time(escalation.date)} ` : "";
   const link = sourceLink(escalation.source, date + label, label);
   return { label, detail: link + (escalation.source && priced ? " (추가 요건)" : "") };
@@ -193,12 +192,15 @@ function commonDay(rows) {
   return dates.size === 1 ? [...dates][0] : null;
 }
 
-function overviewHeader(shared, latest) {
+function overviewHeader(shared, latest, grouped) {
   const day = date => date ? `<span class="alerts-day" title="종가 판단일">${time(date)}</span>` : "";
+  const upper = `상위 경보${grouped ? "" : " <span>이상</span>"}${day(shared)}`;
+  const columns = grouped ? `<div class="alerts-actions alerts-key"><div><b>${upper}</b>
+    <span>${shortNote("halt", {})}</span></div><span>${shortNote("danger", {})}</span></div>` : upper;
   return `<th scope="col">${latest ? "현재가" : "종가"} <span>전일비</span></th>
     <th scope="col" class="alerts-first">최초 해제 판단일</th>
     <th scope="col">경보 해제 <span>이하</span></th>
-    <th scope="col">상위 경보 <span>이상</span>${day(shared)}</th>`;
+    <th scope="col">${columns}</th>`;
 }
 const tables = {
   overview: { row: overviewRow, header: overviewHeader },
@@ -234,10 +236,15 @@ function render() {
   const { row, header } = tables[view];
   const concise = row === overviewRow;
   const shared = concise ? commonDay(rows) : null;
+  // Only share labels for the ordinary pair. A KRX notice keeps its own link and wording.
+  const pairs = concise ? rows.filter(item => item.haltCheck && item.escalation) : [];
+  const grouped = shared && pairs.length && pairs.every(({ haltCheck, escalation, escalationStage }) =>
+    escalationStage === "danger" && !haltCheck.source && !haltCheck.closeMet && !escalation.source &&
+    Number.isFinite(haltCheck.price) && Number.isFinite(escalation.price));
   const label = { overview: "주요 경보 종목과 해제 일정", active: "현재 지정 종목과 해제 일정", watch: "미지정 종목의 급등 가격 기준", waiting: "공시 확인 중인 종목" }[view];
   const markup = rows.length ? `<table class="alerts-table${concise ? " alerts-table-overview" : ""}${concise && !latest ? " is-close" : ""}" aria-label="${label}">
-    <thead><tr><th scope="col">종목</th>${concise ? header(shared, latest) : header}</tr></thead><tbody>${rows.map(item => row(item, shared)).join("")}</tbody></table>
-    ${concise ? '<p class="alerts-price-note">시세가 지연되면 최근 KRX 종가를 표시합니다. 정지 가능과 위험 참고는 별도 조건입니다. 위험+정지 예고는 투자위험 지정 시 거래정지도 가능한 경우입니다. 지정, 정지, 해제는 KRX 공시로 확정됩니다.</p>' : ""}` :
+    <thead><tr><th scope="col">종목</th>${concise ? header(shared, latest, grouped) : header}</tr></thead><tbody>${rows.map(item => row(item, shared)).join("")}</tbody></table>
+    ${concise ? '<p class="alerts-price-note">거래정지 기준은 다음 거래일 정지 여부를 판단하는 종가 조건입니다. 투자위험 예고 추정가는 일반 급등 요건으로 계산합니다. 지정, 정지, 해제는 KRX 공시로 확정됩니다. 시세가 지연되면 최근 KRX 종가를 표시합니다.</p>' : ""}` :
     `<p class="alerts-empty">${query ? "검색 결과가 없습니다." : emptyCopy[view]}</p>`;
   if (markup === lastMarkup) return;
   const focused = document.activeElement?.dataset.alertsStock;
