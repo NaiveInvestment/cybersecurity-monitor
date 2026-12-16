@@ -135,7 +135,8 @@ export function marketWarningBoard(stocks, warnings, indices, shortHeat, now = D
     const officialClose = row?.officialClose;
     const live = freshRegular(stock.q, now);
     const comparison = live ? { price: stock.q.p, live } : { price: officialClose?.close, date: officialClose?.date };
-    const base = { stock, upcoming, officialClose, comparison };
+    const upperLimit = official?.upperLimit?.date === today ? official.upperLimit : null;
+    const base = { stock, upcoming, officialClose, comparison, upperLimit };
     const heat = shortHeat?.stocks?.[stock.id];
     if (first) {
       const recent = official.complete ? official.recentRelease : null;

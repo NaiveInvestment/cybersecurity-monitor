@@ -6,6 +6,7 @@ import { addDays, intradayPriceBases, KIND_WARNINGS, lastClosedDate, marketDay,
   officialForStock, priceChecks } from "../src/market-warnings.mjs";
 import { noticeWindow, resolveMarketWarningNotices } from "../src/market-warning-notices.mjs";
 import { addReleaseReviews, releaseReviewFor } from "../src/kind-release-notices.mjs";
+import { collectWarningLimits } from "../src/warning-limits.mjs";
 import { marketTransitionNotices } from "../src/warning-transitions.mjs";
 import { fetchKrxDailyCloses } from "../src/krx-daily-closes.mjs";
 import { loadTrackedUniverse, ROOT } from "../src/universe.mjs";
@@ -53,7 +54,10 @@ const [indices, histories, regularCloses, marketQuotes, statusChecks, notices] =
 const byMarket = Object.fromEntries(indices);
 const { official, errors, officialCheckedAt, fallbackLevels } = notices;
 if (fallbackLevels.length < 3) await addReleaseReviews(official, stocks, today);
-const transitions = await marketTransitionNotices(official, stocks, today, fetch, notices.transitionBackup);
+const [transitions, limits] = await Promise.all([
+  marketTransitionNotices(official, stocks, today, fetch, notices.transitionBackup),
+  collectWarningLimits(official, stocks, today),
+]);
 
 // The overnight build also prepares the next KRX session before its first quote.
 const calendarScript = [
@@ -90,6 +94,7 @@ const rows = Object.fromEntries(stocks.map((stock, index) => {
   const latest = permittedDates.at(-1);
   const nextReady = next && sessions[sessions.indexOf(next) - 1] === latest;
   const designation = officialForStock(stock, official, today, calendar);
+  if (limits[stock.id]) designation.upperLimit = limits[stock.id];
   for (const key of ["active", "upcoming"]) {
     designation[key] = designation[key].map(row => ({
       ...row, releaseReview: releaseReviewFor(row, sessions, today, regular, cutoff),
